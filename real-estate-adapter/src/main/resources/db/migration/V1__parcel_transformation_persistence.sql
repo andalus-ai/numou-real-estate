@@ -63,7 +63,7 @@ CREATE TABLE real_estate_parcel_lineage_successor (
 CREATE TABLE real_estate_parcel_transformation_idempotency (
     tenant_id UUID NOT NULL,
     idempotency_key VARCHAR(200) NOT NULL,
-    request_fingerprint CHAR(64) NOT NULL,
+    request_fingerprint VARCHAR(64) NOT NULL CHECK (length(request_fingerprint) = 64),
     lineage_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (tenant_id, idempotency_key),
