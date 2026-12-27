@@ -57,7 +57,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
             if (input == null) {
                 throw new IllegalStateException("parcel persistence migration resource is missing");
             }
-            migration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            migration = new String(input.readAllBytes(), StandardCharsets.UTF_8);\n        // Strip whole-line SQL comments before splitting; otherwise comment-only fragments\n        // are sent to PostgreSQL as invalid statements. This test intentionally uses a small\n        // migration runner and does not attempt to parse SQL string literals.\n        migration = migration.replaceAll("(?m)^\\s*--.*$", "");
         }
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
             for (String sql : migration.split(";")) {
