@@ -9,5 +9,6 @@ package tech.kayys.numou.realestate.domain.parcel;
 public enum ParcelStatus {
     RECORDED,
     ACTIVE,
+    SUPERSEDED,
     RETIRED
 }
