@@ -74,3 +74,8 @@ Prefer stable identifiers, versioned APIs/events, explicit references, idempoten
 3. Define jurisdiction/profile extension points without embedding one country's cadastral/legal model in the core.
 4. Define authoritative availability ownership between Real Estate, Rent, Development, and Marketplace.
 5. Define the evidence verification contract with Document and any future external registry integrations.
+
+
+## 9. Accepted identity boundary
+
+See [ADR-001: Real Estate Identity and Asset Boundary](ADR-001-REAL-ESTATE-IDENTITY-BOUNDARIES.md). M1 uses distinct typed identities for land parcels, buildings and property units. It does not create a universal Property aggregate or duplicate generic Asset lifecycle. Asset association is optional and explicit. Parcel/building/unit relationship and aggregate invariants remain a subsequent design milestone.
