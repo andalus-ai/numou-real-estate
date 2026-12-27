@@ -32,7 +32,13 @@ Status: proposed sequencing; implementation status is stated only where backed b
 - Invariant-focused unit tests.
 - See [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md).
 
-This remains a domain representation only. It does not mutate parcel aggregates or establish legal approval, registry acceptance or geometry validity.
+The application use case now coordinates source supersession, active successor creation, expected-revision checks, tenant-scoped idempotency and a versioned outbox contract. See [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md).
+
+### PostgreSQL persistence increment
+- PostgreSQL schema for parcels, immutable lineage membership, tenant-scoped idempotency receipts and transactional outbox.
+- JDBC unit-of-work adapter with tenant-scoped reads, transaction-scoped idempotency locking, optimistic compare-and-set updates and rollback behavior.
+- PostgreSQL integration tests execute the migration and verify persistence, retries, payload conflicts, tenant isolation and rollback.
+- Production migration orchestration and outbox dispatcher remain outstanding. See [ADR-005](ADR-005-POSTGRES-PARCEL-TRANSFORMATION-PERSISTENCE.md).
 
 ## M2 — Property lifecycle and evidence
 - Implement registration, classification, status transitions, revision history, and evidence references.
