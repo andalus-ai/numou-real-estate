@@ -23,6 +23,13 @@
 - Generic Asset identity/lifecycle remains Asset-owned. A real-estate subject may have an optional explicit Asset reference; never duplicate custody, generic disposal, depreciation or asset accounting.
 - Do not treat operational custody or possession as legal ownership. Property interests, management, access and occupancy are distinct.
 
+## Geospatial ownership
+- Idrisi (https://github.com/andalus-ai/idrisi) is the strategic geospatial platform and owns geometry processing, CRS, spatial indexing, geocoding, routing, maps/tiles and spatial data delivery.
+- Numou Geo is deprecated and planned for removal. Do not add dependencies or new contracts against it.
+- Integrate with Idrisi only through its published, versioned API/SDK. Do not access Idrisi's database directly or import its internal Rust crates.
+- Real Estate owns parcel-specific geometry references, evidence provenance, review state and parcel-revision association; it does not own geometry engines or spatial storage.
+- Geometry does not establish legal title, cadastral acceptance or survey authority. Foundation remains the owner of generic Quantity and Unit.
+
 ## Modeling and reliability
 - Use typed identifiers, explicit units/measurement semantics, bounded contexts, and state transitions that preserve invariants.
 - Model parcels, buildings, units, and property components as distinct concepts; do not assume every property is a building or every building has saleable units.
