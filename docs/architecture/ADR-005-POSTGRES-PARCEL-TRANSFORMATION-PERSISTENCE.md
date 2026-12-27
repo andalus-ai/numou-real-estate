@@ -17,7 +17,7 @@ The application transformation use case requires atomic persistence of source pa
 5. **Lineage is append-only.** Lineage metadata and ordered source/successor membership rows are inserted, not updated. Foreign keys retain references to parcel identities.
 6. **The outbox is transactional.** The versioned event payload is inserted on the same JDBC connection and transaction as parcel changes and lineage. Broker delivery is not performed inside this transaction.
 7. **Migrations are forward-only.** The first schema is `V1__parcel_transformation_persistence.sql`. The host deployment must apply migrations before enabling the adapter. This module does not yet bundle Flyway or an automatic migration runner.
-8. **Idrisi remains the spatial platform.** The Real Estate persistence schema deliberately contains no PostGIS geometry, spatial indexes or geometry blobs. Parcel geometry integration is governed by ADR-003 and awaits a versioned Idrisi consumer API.
+8. **Idrisi remains the spatial platform.** The Real Estate persistence schema deliberately contains no PostGIS geometry, spatial indexes or geometry blobs. Parcel geometry integration is governed by ADR-003 and uses the Numou Geo Idrisi SDK/client boundary when the required public contract is available.
 
 ## Transaction behavior
 
