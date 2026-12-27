@@ -12,7 +12,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Authenticated application request data for a parcel transformation. */
+/**
+ * Application request data for a parcel transformation.
+ *
+ * <p>{@code tenantId} must be injected from the authenticated tenant context by the
+ * application boundary; it must never be trusted from an unverified request-body field.</p>
+ */
 public record ParcelTransformationCommand(
         TenantId tenantId,
         ParcelLineageId lineageId,
