@@ -38,7 +38,7 @@ The application use case now coordinates source supersession, active successor c
 - PostgreSQL schema for parcels, immutable lineage membership, tenant-scoped idempotency receipts and transactional outbox.
 - JDBC unit-of-work adapter with tenant-scoped reads, transaction-scoped idempotency locking, optimistic compare-and-set updates and rollback behavior.
 - PostgreSQL integration tests execute the migration and verify persistence, retries, payload conflicts, tenant isolation and rollback.
-- Production migration orchestration and outbox dispatcher remain outstanding. See [ADR-005](ADR-005-POSTGRES-PARCEL-TRANSFORMATION-PERSISTENCE.md).
+- PostgreSQL outbox dispatcher now supports bounded SKIP LOCKED claims, expiring fenced leases, capped retry, dead-letter and operator redrive. Delivery is at-least-once; broker adapter, scheduling, metrics, retention and alerting remain host responsibilities. See [ADR-005](ADR-005-POSTGRES-PARCEL-TRANSFORMATION-PERSISTENCE.md).
 
 ## M2 — Property lifecycle and evidence
 - Implement registration, classification, status transitions, revision history, and evidence references.
