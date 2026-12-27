@@ -41,8 +41,8 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                       AND available_at <= ?
                       AND (lease_until IS NULL OR lease_until <= ?)
                     ORDER BY available_at, occurred_at, event_id
-                    FOR UPDATE SKIP LOCKED
                     LIMIT ?
+                    FOR UPDATE SKIP LOCKED
                 )
                 UPDATE real_estate_outbox_event AS event
                 SET lease_owner = ?, lease_token = gen_random_uuid(),
