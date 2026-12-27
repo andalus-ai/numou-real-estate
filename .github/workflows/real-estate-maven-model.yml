@@ -30,6 +30,24 @@ jobs:
     name: Validate parent, reactor, catalog, domain and application workflows
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: real_estate_test
+          POSTGRES_USER: real_estate
+          POSTGRES_PASSWORD: real_estate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U real_estate -d real_estate_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      REAL_ESTATE_TEST_DB_URL: jdbc:postgresql://localhost:5432/real_estate_test
+      REAL_ESTATE_TEST_DB_USER: real_estate
+      REAL_ESTATE_TEST_DB_PASSWORD: real_estate_test
     steps:
       - name: Checkout Real Estate
         uses: actions/checkout@v4
@@ -109,5 +127,5 @@ jobs:
           print("Real Estate parent, reactor and BOM coordinates are consistent.")
           PY
 
-      - name: Run Real Estate domain, SPI and application tests
-        run: mvn -B -ntp -f pom.xml -pl real-estate-domain,real-estate-spi,real-estate-application -am test
+      - name: Run Real Estate domain, SPI, application and PostgreSQL adapter tests
+        run: mvn -B -ntp -f pom.xml -pl real-estate-domain,real-estate-spi,real-estate-application,real-estate-adapter -am test
