@@ -1,0 +1,52 @@
+package tech.kayys.numou.realestate.application.outbox;
+
+import tech.kayys.numou.realestate.spi.outbox.LeasedOutboxMessage;
+import tech.kayys.numou.realestate.spi.outbox.OutboxEventPublisher;
+import tech.kayys.numou.realestate.spi.outbox.OutboxEventStore;
+
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Synchronous bounded dispatcher. Delivery is at-least-once: publishers/consumers
+ * must deduplicate by eventId because a process can fail after publish and before ack.
+ */
+public final class OutboxDispatcher {
+    private final OutboxEventStore store;
+    private final OutboxEventPublisher publisher;
+    private final OutboxDispatchPolicy policy;
+
+    public OutboxDispatcher(OutboxEventStore store, OutboxEventPublisher publisher, OutboxDispatchPolicy policy) {
+        this.store = Objects.requireNonNull(store, "store cannot be null");
+        this.publisher = Objects.requireNonNull(publisher, "publisher cannot be null");
+        this.policy = Objects.requireNonNull(policy, "policy cannot be null");
+    }
+
+    public OutboxDispatchReport dispatch(String workerId, Instant now) {
+        if (workerId == null || workerId.isBlank()) throw new IllegalArgumentException("workerId cannot be blank");
+        Objects.requireNonNull(now, "now cannot be null");
+        var claimed = store.claim(workerId, policy.batchSize(), now, policy.leaseDuration());
+        int published = 0;
+        int rescheduled = 0;
+        int deadLettered = 0;
+        for (LeasedOutboxMessage leased : claimed) {
+            try {
+                publisher.publish(leased.message());
+                store.markPublished(leased.message().eventId(), leased.leaseToken(), now);
+                published++;
+            } catch (Exception failure) {
+                boolean terminal = leased.message().attempt() >= policy.maxAttempts();
+                Instant nextAttempt = now.plus(policy.backoffForAttempt(leased.message().attempt()));
+                store.reschedule(leased.message().eventId(), leased.leaseToken(), nextAttempt,
+                        safeError(failure), terminal);
+                if (terminal) deadLettered++; else rescheduled++;
+            }
+        }
+        return new OutboxDispatchReport(claimed.size(), published, rescheduled, deadLettered);
+    }
+
+    private static String safeError(Exception failure) {
+        String detail = failure.getClass().getSimpleName() + ": " + String.valueOf(failure.getMessage());
+        return detail.length() <= 2000 ? detail : detail.substring(0, 2000);
+    }
+}
