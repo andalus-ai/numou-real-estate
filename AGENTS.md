@@ -17,6 +17,12 @@
 - Do not store authoritative money, balances, payment state, or ledger entries here. Use Finance contracts.
 - Never infer ownership, title validity, encumbrances, zoning compliance, permit validity, or legal readiness from uploaded metadata alone. Model evidence, verification authority, status, jurisdiction, and effective time explicitly.
 
+## Domain identity and asset boundary
+- Follow [ADR-001](docs/architecture/ADR-001-REAL-ESTATE-IDENTITY-BOUNDARIES.md): LandParcel, Building and PropertyUnit have distinct typed identities; do not introduce a generic Property aggregate without a new invariant-based ADR.
+- Internal UUIDs are not cadastral/registry identifiers. Model external identifiers with issuer, jurisdiction, validity and provenance.
+- Generic Asset identity/lifecycle remains Asset-owned. A real-estate subject may have an optional explicit Asset reference; never duplicate custody, generic disposal, depreciation or asset accounting.
+- Do not treat operational custody or possession as legal ownership. Property interests, management, access and occupancy are distinct.
+
 ## Modeling and reliability
 - Use typed identifiers, explicit units/measurement semantics, bounded contexts, and state transitions that preserve invariants.
 - Model parcels, buildings, units, and property components as distinct concepts; do not assume every property is a building or every building has saleable units.
