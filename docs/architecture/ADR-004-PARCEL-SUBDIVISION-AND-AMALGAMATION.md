@@ -19,7 +19,7 @@ A parcel may be split into multiple successor parcels or multiple source parcels
 7. The optional authority reference is provenance only. It is not proof of approval, registration, legal validity or authenticity.
 8. The lineage record does not itself retire source parcels, activate successors, validate geometry, calculate area, or call an external registry. Those coordinated changes require an application workflow with tenant-scoped loads, concurrency checks, evidence validation and an auditable transaction/outbox design.
 9. Application and repository adapters must verify that every source and successor exists in the same tenant and is in an eligible state. The domain record cannot establish this because it receives stable identifiers rather than loaded aggregates.
-10. Geometry and cadastral/legal approvals remain separate. Geo owns spatial geometry/topology; Real Estate owns parcel-specific lineage and provenance; jurisdictional authorities remain authoritative for legal registration.
+10. Geometry and cadastral/legal approvals remain separate. Idrisi owns geospatial platform capabilities; Real Estate owns parcel-specific lineage and provenance; jurisdictional authorities remain authoritative for legal registration.
 
 ## Application workflow
 
