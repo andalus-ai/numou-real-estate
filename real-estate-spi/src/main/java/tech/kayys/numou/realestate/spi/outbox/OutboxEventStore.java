@@ -11,7 +11,7 @@ public interface OutboxEventStore {
 
     void markPublished(UUID eventId, UUID leaseToken, Instant publishedAt);
 
-    void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, String error, boolean deadLetter);
+    void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, Instant failedAt, String error, boolean deadLetter);
 
     /** Requeues one dead-lettered event for an operator-authorized redrive. */
     void redrive(UUID eventId, Instant now);
