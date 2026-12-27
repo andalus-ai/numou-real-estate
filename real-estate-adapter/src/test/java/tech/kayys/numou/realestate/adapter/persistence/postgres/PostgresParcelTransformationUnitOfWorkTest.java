@@ -14,6 +14,9 @@ import tech.kayys.numou.realestate.domain.parcel.LandParcel;
 import tech.kayys.numou.realestate.domain.parcel.ParcelLineageType;
 import tech.kayys.numou.realestate.domain.parcel.ParcelStatus;
 import tech.kayys.numou.realestate.spi.parcel.ParcelTransformationUnitOfWork;
+import tech.kayys.numou.realestate.spi.outbox.LeasedOutboxMessage;
+import tech.kayys.numou.realestate.application.outbox.OutboxDispatcher;
+import tech.kayys.numou.realestate.application.outbox.OutboxDispatchPolicy;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -22,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -168,6 +172,68 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertTrue(load(candidate).isEmpty());
         assertEquals(1, count("real_estate_parcel_lineage"));
         assertEquals(1, count("real_estate_outbox_event"));
+    }
+
+    @Test
+    void outboxClaimUsesLeaseFencingAndAcknowledgement() {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-ack"));
+        var store = new PostgresOutboxEventStore(dataSource);
+
+        List<LeasedOutboxMessage> first = store.claim("worker-a", 10, NOW, Duration.ofSeconds(30));
+        assertEquals(1, first.size());
+        assertTrue(store.claim("worker-b", 10, NOW, Duration.ofSeconds(30)).isEmpty());
+        var leased = first.get(0);
+        assertThrows(RuntimeException.class,
+                () -> store.markPublished(leased.message().eventId(), UUID.randomUUID(), NOW));
+        store.markPublished(leased.message().eventId(), leased.leaseToken(), NOW);
+        assertTrue(store.claim("worker-b", 10, NOW.plusSeconds(1), Duration.ofSeconds(30)).isEmpty());
+    }
+
+    @Test
+    void outboxRetryDeadLetterAndOperatorRedriveAreBounded() {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-retry"));
+        var store = new PostgresOutboxEventStore(dataSource);
+
+        var first = store.claim("worker-a", 1, NOW, Duration.ofSeconds(5)).get(0);
+        Instant retryAt = NOW.plusSeconds(10);
+        store.reschedule(first.message().eventId(), first.leaseToken(), retryAt, NOW,
+                "temporary broker outage", false);
+        assertTrue(store.claim("worker-b", 1, NOW.plusSeconds(9), Duration.ofSeconds(5)).isEmpty());
+
+        var second = store.claim("worker-b", 1, retryAt, Duration.ofSeconds(5)).get(0);
+        assertEquals(2, second.message().attempt());
+        store.reschedule(second.message().eventId(), second.leaseToken(), retryAt, retryAt,
+                "max attempts reached", true);
+        assertTrue(store.claim("worker-c", 1, retryAt.plusSeconds(100), Duration.ofSeconds(5)).isEmpty());
+
+        store.redrive(second.message().eventId(), retryAt.plusSeconds(101));
+        var redriven = store.claim("operator", 1, retryAt.plusSeconds(101), Duration.ofSeconds(5)).get(0);
+        assertEquals(1, redriven.message().attempt());
+    }
+
+    @Test
+    void dispatcherMovesFailedDeliveryToDeadLetterAtAttemptLimit() {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), "dispatcher-failure"));
+        var dispatcher = new OutboxDispatcher(
+                new PostgresOutboxEventStore(dataSource),
+                message -> { throw new IllegalStateException("broker unavailable"); },
+                new OutboxDispatchPolicy(5, 1, Duration.ofSeconds(30),
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)));
+
+        var report = dispatcher.dispatch("worker-failure", NOW);
+        assertEquals(1, report.claimed());
+        assertEquals(0, report.published());
+        assertEquals(0, report.rescheduled());
+        assertEquals(1, report.deadLettered());
     }
 
     private static LandParcel activeParcel(LandParcelId id) {
