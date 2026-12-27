@@ -106,7 +106,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
     }
 
     @Override
-    public void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, String error, boolean deadLetter) {
+    public void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, Instant failedAt, String error, boolean deadLetter) {
         String sql = """
                 UPDATE real_estate_outbox_event
                 SET available_at = ?, last_error = ?, dead_lettered_at = CASE WHEN ? THEN ? ELSE NULL END,
@@ -119,7 +119,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
             statement.setTimestamp(1, Timestamp.from(availableAt));
             statement.setString(2, error == null ? "delivery failed" : error.substring(0, Math.min(error.length(), 2000)));
             statement.setBoolean(3, deadLetter);
-            statement.setTimestamp(4, Timestamp.from(availableAt));
+            statement.setTimestamp(4, Timestamp.from(failedAt));
             statement.setObject(5, eventId);
             statement.setObject(6, leaseToken);
             requireOne(statement.executeUpdate(), "outbox lease was lost before retry scheduling");
