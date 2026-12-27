@@ -2,7 +2,7 @@
 
 - **Status:** Accepted for the first PostgreSQL adapter implementation; operational migration orchestration remains host-owned.
 - **Date:** 2026-12-28
-- **Related:** [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md), [ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md), [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md)
+- **Related:** [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md), [ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md), [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md), [ADR-006](ADR-006-TRANSACTIONAL-OUTBOX-DELIVERY.md)
 
 ## Context
 
