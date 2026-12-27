@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate parent, reactor, catalog and domain primitives
+    name: Validate parent, reactor, catalog, domain and application workflows
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -109,5 +109,5 @@ jobs:
           print("Real Estate parent, reactor and BOM coordinates are consistent.")
           PY
 
-      - name: Run Real Estate domain tests
-        run: mvn -B -ntp -f pom.xml -pl real-estate-domain -am test
+      - name: Run Real Estate domain, SPI and application tests
+        run: mvn -B -ntp -f pom.xml -pl real-estate-domain,real-estate-spi,real-estate-application -am test
