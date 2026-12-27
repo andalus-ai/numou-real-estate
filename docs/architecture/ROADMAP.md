@@ -33,3 +33,17 @@ Status: proposed sequencing; no implementation milestone is claimed complete.
 - Add optional jurisdictional extensions and external registry/valuation adapters.
 - Add operational metrics, security review, migration runbooks, and clean consumer build evidence.
 - Acceptance: profile isolation tests, documented limitations, and production-readiness evidence.
+
+
+## M1 implementation checkpoint — Land Parcel
+
+The first Land Parcel domain increment is committed:
+
+- tenant-scoped immutable `LandParcel` record;
+- distinct `LandParcelId` from the prior identifier foundation;
+- narrow operational lifecycle: `RECORDED` → `ACTIVE` → `RETIRED`;
+- namespace-aware external parcel reference (scheme, jurisdiction, issuing authority, identifier);
+- monotonic domain revision and caller-supplied timestamps;
+- tests for lifecycle, revision, no-op reference assignment, tenant binding, nulls and time regression.
+
+See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md). This is a domain-only increment. It does not implement cadastral geometry, area calculation, legal-title verification, repository persistence, API endpoints, outbox events or cross-service integration. The CI run is the acceptance gate for the code/tests.
