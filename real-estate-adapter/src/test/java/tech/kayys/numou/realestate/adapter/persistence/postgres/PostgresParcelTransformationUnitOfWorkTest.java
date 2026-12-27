@@ -55,21 +55,21 @@ class PostgresParcelTransformationUnitOfWorkTest {
         dataSource = postgres;
         unitOfWork = new PostgresParcelTransformationUnitOfWork(dataSource);
 
-        String migration;
+        String parcelMigration;
         try (InputStream input = PostgresParcelTransformationUnitOfWorkTest.class.getResourceAsStream(
                 "/db/migration/V1__parcel_transformation_persistence.sql")) {
-            if (input == null) {
-                throw new IllegalStateException("parcel persistence migration resource is missing");
-            }
-            migration = new String(input.readAllBytes(), StandardCharsets.UTF_8);\n        // Strip whole-line SQL comments before splitting; otherwise comment-only fragments\n        // are sent to PostgreSQL as invalid statements. This test intentionally uses a small\n        // migration runner and does not attempt to parse SQL string literals.\n        migration = migration.replaceAll("(?m)^\\s*--.*$", "");
+            if (input == null) throw new IllegalStateException("parcel persistence migration resource is missing");
+            parcelMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            for (String sql : migration.split(";")) {
-                if (!sql.isBlank()) {
-                    statement.execute(sql);
-                }
-            }
+        executeMigration(parcelMigration);
+
+        String outboxMigration;
+        try (InputStream input = PostgresParcelTransformationUnitOfWorkTest.class.getResourceAsStream(
+                "/db/migration/V2__outbox_delivery_leases.sql")) {
+            if (input == null) throw new IllegalStateException("outbox migration resource is missing");
+            outboxMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
+        executeMigration(outboxMigration);
     }
 
     private static void executeMigration(String migration) throws Exception {
