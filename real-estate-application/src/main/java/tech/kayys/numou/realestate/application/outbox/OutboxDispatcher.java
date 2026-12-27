@@ -49,7 +49,9 @@ public final class OutboxDispatcher {
     }
 
     private static String safeError(Exception failure) {
-        // Exception messages can contain credentials, broker addresses or payload fragments.\n        // Persist only the exception type; detailed diagnostics belong in redacted host logs.\n        String detail = failure.getClass().getSimpleName();
+        // Exception messages can contain credentials, broker addresses or payload fragments.
+        // Persist only the exception type; detailed diagnostics belong in redacted host logs.
+        String detail = failure.getClass().getSimpleName();
         return detail.length() <= 2000 ? detail : detail.substring(0, 2000);
     }
 }
