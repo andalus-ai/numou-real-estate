@@ -57,6 +57,9 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
             } catch (RuntimeException | Error failure) {
                 rollback(connection, failure);
                 throw failure;
+            } catch (SQLException failure) {
+                rollback(connection, failure);
+                throw persistence("Could not commit PostgreSQL parcel transaction", failure);
             } finally {
                 try {
                     connection.setTransactionIsolation(previousIsolation);
