@@ -85,6 +85,20 @@ public record LandParcel(
         );
     }
 
+    /**
+     * Marks an active parcel as replaced by an explicitly recorded lineage operation.
+     * This is distinct from retirement, which is an independent operational decision.
+     */
+    public LandParcel supersede(Instant occurredAt) {
+        requireMutable(occurredAt);
+        if (status != ParcelStatus.ACTIVE) {
+            throw new IllegalStateException("only an active parcel can be superseded");
+        }
+        return new LandParcel(
+                tenantId, id, ParcelStatus.SUPERSEDED, nextRevision(), externalReference, createdAt, occurredAt
+        );
+    }
+
     public LandParcel retire(Instant occurredAt) {
         requireMutable(occurredAt);
         if (status != ParcelStatus.ACTIVE) {
@@ -97,8 +111,8 @@ public record LandParcel(
 
     private void requireMutable(Instant occurredAt) {
         Objects.requireNonNull(occurredAt, "occurredAt cannot be null");
-        if (status == ParcelStatus.RETIRED) {
-            throw new IllegalStateException("retired parcel cannot be changed");
+        if (status == ParcelStatus.RETIRED || status == ParcelStatus.SUPERSEDED) {
+            throw new IllegalStateException("retired or superseded parcel cannot be changed");
         }
         if (occurredAt.isBefore(updatedAt)) {
             throw new IllegalArgumentException("occurredAt cannot be before updatedAt");
