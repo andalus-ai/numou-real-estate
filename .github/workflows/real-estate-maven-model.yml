@@ -1,4 +1,4 @@
-name: Real Estate Maven Model
+name: Real Estate Maven Model and Application Tests
 
 on:
   pull_request:
