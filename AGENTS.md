@@ -48,7 +48,7 @@
 - Use forward-only PostgreSQL migrations under the adapter's versioned migration resources; never edit a migration already applied in a shared environment.
 - Keep PostgreSQL-specific locking, SQL and row mapping inside adapters. Application/domain code must use SPI contracts only.
 - Parcel and lineage persistence must use tenant-scoped composite keys and foreign keys; updates must compare expected revisions.
-- Persist idempotency receipts and outbox events in the same transaction as the parcel transformation. Do not publish directly to a broker from the application transaction.
+- Persist idempotency receipts and outbox events in the same transaction as the parcel transformation. Do not publish directly to a broker from the application transaction. Dispatch committed events with bounded claims, lease fencing, capped retries and explicit dead-letter/redrive; delivery is at-least-once and consumers deduplicate by event ID.
 - Idrisi is the strategic geospatial platform; Numou Geo is its Numou-facing SDK/client. Keep SDK usage in adapters and never access Idrisi's database directly.
 - Add domain, application, adapter, tenant-isolation, concurrency, idempotency, and migration tests appropriate to each change.
 - Run affected tests and the supported repository reactor. Report exact commands and actual outcomes; never claim unexecuted tests passed.
