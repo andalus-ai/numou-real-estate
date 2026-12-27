@@ -32,15 +32,18 @@ public final class OutboxDispatcher {
         for (LeasedOutboxMessage leased : claimed) {
             try {
                 publisher.publish(leased.message());
-                store.markPublished(leased.message().eventId(), leased.leaseToken(), now);
-                published++;
             } catch (Exception failure) {
                 boolean terminal = leased.message().attempt() >= policy.maxAttempts();
                 Instant nextAttempt = now.plus(policy.backoffForAttempt(leased.message().attempt()));
-                store.reschedule(leased.message().eventId(), leased.leaseToken(), nextAttempt,
+                store.reschedule(leased.message().eventId(), leased.leaseToken(), nextAttempt, now,
                         safeError(failure), terminal);
                 if (terminal) deadLettered++; else rescheduled++;
+                continue;
             }
+            // A failed acknowledgement must propagate. Republishing within this worker would
+            // risk a duplicate; the lease will expire and another worker will retry safely.
+            store.markPublished(leased.message().eventId(), leased.leaseToken(), now);
+            published++;
         }
         return new OutboxDispatchReport(claimed.size(), published, rescheduled, deadLettered);
     }
