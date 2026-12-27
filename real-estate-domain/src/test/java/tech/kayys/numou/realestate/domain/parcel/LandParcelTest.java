@@ -82,6 +82,20 @@ class LandParcelTest {
     }
 
     @Test
+    void supersedingIsDistinctFromRetirementAndTerminal() {
+        var active = LandParcel.record(TENANT, LandParcelId.generate(), T0).activate(T0.plusSeconds(1));
+        var superseded = active.supersede(T0.plusSeconds(2));
+
+        assertEquals(ParcelStatus.ACTIVE, active.status());
+        assertEquals(ParcelStatus.SUPERSEDED, superseded.status());
+        assertEquals(3, superseded.revision());
+        assertThrows(IllegalStateException.class, () -> superseded.activate(T0.plusSeconds(3)));
+        assertThrows(IllegalStateException.class, () -> superseded.retire(T0.plusSeconds(3)));
+        assertThrows(IllegalStateException.class, () -> superseded.assignExternalReference(
+                new ExternalParcelReference("r", "j", "a", "P-1"), T0.plusSeconds(3)));
+    }
+
+    @Test
     void rejectsTimeRegressionAndInvalidRevision() {
         assertThrows(IllegalArgumentException.class, () -> new LandParcel(
                 TENANT, LandParcelId.generate(), ParcelStatus.RECORDED, 1,
