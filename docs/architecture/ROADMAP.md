@@ -1,6 +1,6 @@
 # Numou Real Estate Roadmap
 
-Status: proposed sequencing; no implementation milestone is claimed complete.
+Status: proposed sequencing; implementation status is stated only where backed by committed code and CI evidence.
 
 ## M0 — Repository and boundary baseline
 - Establish repository guidance, ownership, domain boundaries, and architecture decisions.
@@ -34,16 +34,23 @@ Status: proposed sequencing; no implementation milestone is claimed complete.
 - Add operational metrics, security review, migration runbooks, and clean consumer build evidence.
 - Acceptance: profile isolation tests, documented limitations, and production-readiness evidence.
 
-
 ## M1 implementation checkpoint — Land Parcel
 
 The first Land Parcel domain increment is committed:
-
 - tenant-scoped immutable `LandParcel` record;
-- distinct `LandParcelId` from the prior identifier foundation;
-- narrow operational lifecycle: `RECORDED` → `ACTIVE` → `RETIRED`;
-- namespace-aware external parcel reference (scheme, jurisdiction, issuing authority, identifier);
+- distinct `LandParcelId`;
+- operational lifecycle `RECORDED` → `ACTIVE` → `RETIRED`;
+- namespace-aware external parcel reference;
 - monotonic domain revision and caller-supplied timestamps;
-- tests for lifecycle, revision, no-op reference assignment, tenant binding, nulls and time regression.
+- invariant-focused domain tests.
 
-See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md). This is a domain-only increment. It does not implement cadastral geometry, area calculation, legal-title verification, repository persistence, API endpoints, outbox events or cross-service integration. The CI run is the acceptance gate for the code/tests.
+See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md). This remains domain-only: no persistence, API, outbox, legal-title verification, or cross-service integration is claimed.
+
+## M1 architecture checkpoint — Geometry and measurement boundary
+
+[ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records the audit of Geo and Foundation:
+- Geo currently has WGS84 points, bounds, distance/grid primitives and a precision-5 polyline codec, but no topology-aware parcel polygon contract.
+- Foundation already owns `Quantity(BigDecimal, Unit)`; Real Estate must consume it rather than define a duplicate.
+- Parcel polygon implementation and area calculation are deliberately deferred until CRS, topology, precision, validity, provenance and measurement semantics are supported by canonical contracts.
+
+This is an accepted boundary decision, not a completed geometry feature.
