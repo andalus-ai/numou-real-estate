@@ -42,9 +42,10 @@ class PostgresParcelTransformationUnitOfWorkTest {
 
     @BeforeAll
     static void migrate() throws Exception {
-        String url = requiredEnv("REAL_ESTATE_TEST_DB_URL");
         PGSimpleDataSource postgres = new PGSimpleDataSource();
-        postgres.setURL(url);
+        postgres.setServerNames(new String[]{"localhost"});
+        postgres.setPortNumbers(new int[]{5432});
+        postgres.setDatabaseName("real_estate_test");
         postgres.setUser(requiredEnv("REAL_ESTATE_TEST_DB_USER"));
         postgres.setPassword(requiredEnv("REAL_ESTATE_TEST_DB_PASSWORD"));
         dataSource = postgres;
