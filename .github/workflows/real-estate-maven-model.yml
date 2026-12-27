@@ -51,6 +51,12 @@ jobs:
       - name: Install canonical shared Maven parent
         run: mvn -B -ntp -f numu-core/core/parent/pom.xml install
 
+      - name: Install Foundation contracts from the Core reactor
+        run: >-
+          mvn -B -ntp -f numu-core/core/pom.xml
+          -pl foundation/numou-foundation-domain,foundation/numou-foundation-application,foundation/numou-foundation-testing
+          -am install -DskipTests
+
       - name: Validate Real Estate Maven reactor
         run: mvn -B -ntp -f pom.xml validate
 
