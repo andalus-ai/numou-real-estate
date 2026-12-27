@@ -1,0 +1,48 @@
+# ADR-005: PostgreSQL Parcel Transformation Persistence
+
+- **Status:** Accepted for the first PostgreSQL adapter implementation; operational migration orchestration remains host-owned.
+- **Date:** 2026-12-28
+- **Related:** [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md), [ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md), [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md)
+
+## Context
+
+The application transformation use case requires atomic persistence of source parcel revisions, successor parcel records, immutable lineage, an idempotency receipt and an outbox event. The adapter must preserve tenant boundaries and optimistic concurrency without placing SQL or database concerns in domain/application modules.
+
+## Decision
+
+1. **PostgreSQL is the first persistence adapter.** The adapter accepts a host-managed `DataSource`; it does not create a connection pool or own deployment credentials.
+2. **Tenant-scoped identities are composite keys.** Parcel and lineage primary keys include `tenant_id`. All parcel reads, writes, lineage membership relations and idempotency lookups include tenant scope. Composite foreign keys prevent lineage membership from crossing tenants.
+3. **Optimistic concurrency is compare-and-set.** Parcel updates match `tenant_id`, `parcel_id` and expected revision. Exactly one affected row is required.
+4. **Idempotency is serialized per tenant/key.** A PostgreSQL transaction-scoped advisory lock is acquired before reading the receipt. A unique `(tenant_id, idempotency_key)` constraint remains the database correctness backstop. The request fingerprint is stored with the receipt.
+5. **Lineage is append-only.** Lineage metadata and ordered source/successor membership rows are inserted, not updated. Foreign keys retain references to parcel identities.
+6. **The outbox is transactional.** The versioned event payload is inserted on the same JDBC connection and transaction as parcel changes and lineage. Broker delivery is not performed inside this transaction.
+7. **Migrations are forward-only.** The first schema is `V1__parcel_transformation_persistence.sql`. The host deployment must apply migrations before enabling the adapter. This module does not yet bundle Flyway or an automatic migration runner.
+8. **Idrisi remains the spatial platform.** The Real Estate persistence schema deliberately contains no PostGIS geometry, spatial indexes or geometry blobs. Parcel geometry integration is governed by ADR-003 and awaits a versioned Idrisi consumer API.
+
+## Transaction behavior
+
+The adapter executes the SPI callback using one JDBC connection with auto-commit disabled. Any application/runtime failure rolls back. SQL/commit failures are surfaced as adapter exceptions and the connection is closed. A host must configure an appropriately sized PostgreSQL pool and use a migration identity separate from the runtime identity.
+
+The same-key advisory lock allows concurrent identical retries to observe the first committed receipt and return its original lineage. Different payloads under that key are rejected by the application fingerprint check. Unique constraints protect against identity collisions and bypasses.
+
+## Consequences and limitations
+
+- PostgreSQL-specific locking and SQL are isolated in the adapter.
+- The outbox table supports pending-event indexing and lease metadata, but a dispatcher, lease protocol, retry/backoff policy, poison-event handling, retention and operational metrics are not implemented yet.
+- The current adapter writes the outbox payload but does not publish it to a broker.
+- Migration execution is tested by the adapter integration test against PostgreSQL, but production migration orchestration and rollback/restore runbooks remain host deployment responsibilities.
+- The adapter does not yet implement broader parcel query/search APIs or a general repository.
+- Database-level policy enforcement (for example row-level security) is not enabled by this first migration; application tenant predicates and composite keys are mandatory and must be retained. A separate security decision may add RLS with trusted tenant session context.
+
+## Verification
+
+The repository CI starts PostgreSQL 16 and runs the domain, SPI, application and adapter test modules. Adapter tests execute the migration and verify transformation persistence, idempotent retry, payload conflict, tenant isolation and rollback on lineage uniqueness failure.
+
+## Acceptance criteria for production readiness
+
+- CI proves the adapter integration suite passes on the supported PostgreSQL version.
+- Host deployment applies migrations before adapter startup, with least-privilege runtime credentials.
+- Outbox dispatcher implements claim/lease, retry/backoff, idempotent delivery and observability.
+- Database backup/restore and migration recovery procedures are documented and exercised.
+- Tenant isolation and concurrent same-key behavior are tested under parallel load.
+- Runtime configuration, pool sizing, statement timeouts and transaction timeouts are documented.
