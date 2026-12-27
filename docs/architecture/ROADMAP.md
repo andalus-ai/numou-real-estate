@@ -14,13 +14,32 @@ Status: proposed sequencing; implementation status is stated only where backed b
 - Define jurisdiction-neutral measurement and address/location references by consuming canonical contracts.
 - Acceptance: domain decision records and invariant-focused tests.
 
+### Land Parcel domain increment
+- Tenant-scoped immutable `LandParcel` record with distinct `LandParcelId`.
+- Operational lifecycle `RECORDED` → `ACTIVE` → `RETIRED`.
+- Namespace-aware external parcel reference, monotonic domain revision and caller-supplied timestamps.
+- Invariant-focused tests. See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md).
+
+### Geometry and measurement boundary
+[ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records that Geo owns spatial topology and Foundation owns `Quantity`/`Unit`. Real Estate must not introduce an unqualified point-list polygon or duplicate measurement abstraction. Polygon and area implementation await canonical Geo contracts.
+
+### Parcel lineage domain increment
+- Immutable `ParcelLineage` record with typed operation identity, tenant scope, source/successor parcel IDs, effective/recorded timestamps and optional authority reference.
+- Subdivision: one source, at least two successors.
+- Amalgamation: at least two sources, one successor.
+- Duplicate/overlapping identities and invalid cardinalities are rejected.
+- Invariant-focused unit tests.
+- See [ADR-004](ADR-004-PARCEL-SUBDIVISION-AND-AMALGAMATION.md).
+
+This remains a domain representation only. It does not mutate parcel aggregates or establish legal approval, registry acceptance or geometry validity.
+
 ## M2 — Property lifecycle and evidence
 - Implement registration, classification, status transitions, revision history, and evidence references.
 - Separate evidence receipt, verification, legal review, and operational inspection.
 - Acceptance: tenant-isolated persistence, optimistic concurrency, immutable evidence references, audit and outbox tests.
 
 ## M3 — Property composition and interests
-- Model parcel/building/unit relationships, subdivision/amalgamation and historical revisions.
+- Model parcel/building/unit relationships, subdivision/amalgamation workflows and historical revisions.
 - Represent distinct property interests without asserting legal conclusions.
 - Acceptance: invariant and concurrency tests for composition/revision operations.
 
@@ -33,24 +52,3 @@ Status: proposed sequencing; implementation status is stated only where backed b
 - Add optional jurisdictional extensions and external registry/valuation adapters.
 - Add operational metrics, security review, migration runbooks, and clean consumer build evidence.
 - Acceptance: profile isolation tests, documented limitations, and production-readiness evidence.
-
-## M1 implementation checkpoint — Land Parcel
-
-The first Land Parcel domain increment is committed:
-- tenant-scoped immutable `LandParcel` record;
-- distinct `LandParcelId`;
-- operational lifecycle `RECORDED` → `ACTIVE` → `RETIRED`;
-- namespace-aware external parcel reference;
-- monotonic domain revision and caller-supplied timestamps;
-- invariant-focused domain tests.
-
-See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md). This remains domain-only: no persistence, API, outbox, legal-title verification, or cross-service integration is claimed.
-
-## M1 architecture checkpoint — Geometry and measurement boundary
-
-[ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records the audit of Geo and Foundation:
-- Geo currently has WGS84 points, bounds, distance/grid primitives and a precision-5 polyline codec, but no topology-aware parcel polygon contract.
-- Foundation already owns `Quantity(BigDecimal, Unit)`; Real Estate must consume it rather than define a duplicate.
-- Parcel polygon implementation and area calculation are deliberately deferred until CRS, topology, precision, validity, provenance and measurement semantics are supported by canonical contracts.
-
-This is an accepted boundary decision, not a completed geometry feature.
