@@ -68,6 +68,15 @@ class PostgresParcelTransformationUnitOfWorkTest {
         }
     }
 
+    private static void executeMigration(String migration) throws Exception {
+        String withoutComments = migration.replaceAll("(?m)^\\s*--.*$", "");
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            for (String sql : withoutComments.split(";")) {
+                if (!sql.isBlank()) statement.execute(sql);
+            }
+        }
+    }
+
     @BeforeEach
     void cleanDatabase() throws Exception {
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
