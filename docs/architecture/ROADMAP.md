@@ -21,6 +21,7 @@ Status: proposed sequencing; implementation status is stated only where backed b
 - Invariant-focused tests. See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md).
 
 ### Geometry and measurement boundary
+[ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records Idrisi as the strategic geospatial platform and Foundation as the owner of `Quantity`/`Unit`. Numou Geo is deprecated; Real Estate must not add new dependencies on it. Parcel-boundary integration awaits a published, versioned Idrisi API. Real Estate retains parcel-specific provenance and geometry-to-parcel-revision associations; it must not create spatial storage or a competing geometry model.
 [ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records that Geo owns spatial topology and Foundation owns `Quantity`/`Unit`. Real Estate must not introduce an unqualified point-list polygon or duplicate measurement abstraction. Polygon and area implementation await canonical Geo contracts.
 
 ### Parcel lineage domain increment
