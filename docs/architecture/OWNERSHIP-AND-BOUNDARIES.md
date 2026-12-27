@@ -79,3 +79,10 @@ Prefer stable identifiers, versioned APIs/events, explicit references, idempoten
 ## 9. Accepted identity boundary
 
 See [ADR-001: Real Estate Identity and Asset Boundary](ADR-001-REAL-ESTATE-IDENTITY-BOUNDARIES.md). M1 uses distinct typed identities for land parcels, buildings and property units. It does not create a universal Property aggregate or duplicate generic Asset lifecycle. Asset association is optional and explicit. Parcel/building/unit relationship and aggregate invariants remain a subsequent design milestone.
+
+
+## 10. Land Parcel aggregate checkpoint
+
+The initial `LandParcel` aggregate is tenant-scoped and owns only the Real Estate record lifecycle. Its `RECORDED`, `ACTIVE`, and `RETIRED` states are operational record states, not legal/title/permit conclusions. External parcel references retain scheme, jurisdiction and issuing authority and remain unverified assertions until an explicit verification contract exists. See [ADR-002](ADR-002-LAND-PARCEL-AGGREGATE.md).
+
+The current Geo capability provides geographic points, bounds, distance and grid primitives; it does not provide topology-aware parcel polygons. Do not invent cadastral polygon validity or area semantics from those primitives. Geometry, area, lineage, repository uniqueness and optimistic persistence concurrency remain deferred.
