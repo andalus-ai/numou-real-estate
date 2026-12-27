@@ -28,8 +28,8 @@ The same-key advisory lock allows concurrent identical retries to observe the fi
 ## Consequences and limitations
 
 - PostgreSQL-specific locking and SQL are isolated in the adapter.
-- The outbox table supports pending-event indexing and lease metadata, but a dispatcher, lease protocol, retry/backoff policy, poison-event handling, retention and operational metrics are not implemented yet.
-- The current adapter writes the outbox payload but does not publish it to a broker.
+- The outbox dispatcher now claims bounded batches with PostgreSQL `FOR UPDATE SKIP LOCKED`, uses expiring leases plus fencing tokens, publishes outside the parcel transaction, applies capped exponential retry, dead-letters after a configured attempt limit, and supports explicit operator redrive. Delivery is at-least-once, not exactly-once; downstream consumers must deduplicate by event ID. Broker-specific publishing remains an injected adapter. Metrics, retention/compaction and production alerting remain host-operational concerns.
+- The adapter persists the outbox and exposes a broker-neutral publisher port; the host supplies the concrete broker publisher and schedules dispatcher invocations.
 - Migration execution is tested by the adapter integration test against PostgreSQL, but production migration orchestration and rollback/restore runbooks remain host deployment responsibilities.
 - The adapter does not yet implement broader parcel query/search APIs or a general repository.
 - Database-level policy enforcement (for example row-level security) is not enabled by this first migration; application tenant predicates and composite keys are mandatory and must be retained. A separate security decision may add RLS with trusted tenant session context.
@@ -42,7 +42,7 @@ The repository CI starts PostgreSQL 16 and runs the domain, SPI, application and
 
 - CI proves the adapter integration suite passes on the supported PostgreSQL version.
 - Host deployment applies migrations before adapter startup, with least-privilege runtime credentials.
-- Outbox dispatcher implements claim/lease, retry/backoff, idempotent delivery and observability.
+- Outbox dispatcher uses SKIP LOCKED, lease fencing, bounded retry, dead-letter/redrive and at-least-once semantics; host adds broker integration, metrics, alerting and retention.
 - Database backup/restore and migration recovery procedures are documented and exercised.
 - Tenant isolation and concurrent same-key behavior are tested under parallel load.
 - Runtime configuration, pool sizing, statement timeouts and transaction timeouts are documented.
