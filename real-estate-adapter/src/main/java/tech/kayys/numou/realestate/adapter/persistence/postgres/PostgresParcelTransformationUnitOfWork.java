@@ -354,7 +354,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
         return "{"
                 + "\"schemaVersion\":" + event.schemaVersion() + ","
                 + "\"tenantId\":" + quote(event.tenantId().toString()) + ","
-                + "\"lineageId\":" + quote(event.lineageId().toString()) + ","
+                + "\"lineageId\":" + quote(event.lineageId().value().toString()) + ","
                 + "\"type\":" + quote(event.type().name()) + ","
                 + "\"sourceParcelIds\":" + uuidArray(event.sourceParcelIds().stream()
                         .map(id -> id.value().toString()).toList()) + ","
