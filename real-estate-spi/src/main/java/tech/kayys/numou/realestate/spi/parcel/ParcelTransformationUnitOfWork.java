@@ -12,8 +12,10 @@ import java.util.function.Function;
  * Atomic persistence boundary for parcel transformations.
  *
  * <p>Implementations must execute the callback in one transaction, enforce tenant-scoped
- * reads, compare-and-set parcel revisions, enforce unique tenant/idempotency keys, persist
- * lineage and append the outbox event atomically. A thrown exception must roll back all writes.</p>
+ * reads, compare-and-set parcel revisions, and serialize concurrent requests for the same
+ * tenant/idempotency key (for example, with a transaction-scoped key lock or unique reservation).
+ * They must persist lineage and append the outbox event atomically. A thrown exception must
+ * roll back all writes. Unique-key races must not permit partial parcel writes.</p>
  */
 public interface ParcelTransformationUnitOfWork {
     <T> T execute(Function<Transaction, T> work);
