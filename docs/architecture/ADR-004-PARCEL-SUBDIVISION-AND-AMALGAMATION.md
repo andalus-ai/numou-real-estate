@@ -21,12 +21,25 @@ A parcel may be split into multiple successor parcels or multiple source parcels
 9. Application and repository adapters must verify that every source and successor exists in the same tenant and is in an eligible state. The domain record cannot establish this because it receives stable identifiers rather than loaded aggregates.
 10. Geometry and cadastral/legal approvals remain separate. Geo owns spatial geometry/topology; Real Estate owns parcel-specific lineage and provenance; jurisdictional authorities remain authoritative for legal registration.
 
+## Application workflow
+
+The first execution boundary is implemented in the application layer with a `ParcelTransformationUnitOfWork` SPI port:
+
+- The tenant identifier supplied to the use case must come from authenticated tenant context, never an untrusted request-body field.
+- The request supplies expected revisions for every source parcel. Every source must resolve in that tenant, match its expected revision, and be operationally `ACTIVE`.
+- Successor IDs must not already exist in that tenant. Successor records are created as `ACTIVE`; source records transition to the distinct terminal `SUPERSEDED` status.
+- Source revisions are updated with compare-and-set semantics. New successors, immutable lineage, tenant-scoped idempotency receipt and version-1 outbox event are committed through one unit-of-work transaction.
+- A retry with the same tenant-scoped idempotency key and identical request fingerprint returns the original lineage without repeating writes. Reuse with a different payload fails.
+- The SPI contract requires a single transaction and rollback on failure. The actual database adapter must implement and integration-test these guarantees before production use.
+
+This workflow is synchronous within one persistence transaction. It does not call registry services or publish directly to a broker; outbox delivery is a separate adapter/worker concern.
+
 ## Consequences and current limitations
 
 - The domain can safely represent the shape of a subdivision or amalgamation claim without claiming that the operation has been completed by an authority.
 - Tenant ID is carried on the record, but tenant authorization and cross-aggregate tenant consistency are application/repository responsibilities.
 - This is not yet a full temporal graph: no parent-child query model, supersession chain, effective-time overlap detection, or transaction-time history store is implemented.
-- No persistence, uniqueness constraints, idempotency key, optimistic concurrency, event/outbox, or application use case is included in this increment.
+- The application use case, SPI transaction contract, tenant-scoped idempotency fingerprint, expected-revision checks and versioned outbox payload are represented in code. No concrete database adapter or migration exists yet; atomicity remains a contract until an adapter proves it with integration tests.
 
 ## Acceptance criteria for the next increment
 
