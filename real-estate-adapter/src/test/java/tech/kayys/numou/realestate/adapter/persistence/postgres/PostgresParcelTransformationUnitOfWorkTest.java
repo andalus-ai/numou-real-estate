@@ -26,6 +26,7 @@ import java.sql.Connection;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.Duration;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -188,8 +189,16 @@ class PostgresParcelTransformationUnitOfWorkTest {
         var leased = first.get(0);
         assertThrows(RuntimeException.class,
                 () -> store.markPublished(leased.message().eventId(), UUID.randomUUID(), NOW));
-        store.markPublished(leased.message().eventId(), leased.leaseToken(), NOW);
-        assertTrue(store.claim("worker-b", 10, NOW.plusSeconds(1), Duration.ofSeconds(30)).isEmpty());
+        Instant expiredAt = NOW.plusSeconds(31);
+        assertThrows(RuntimeException.class,
+                () -> store.markPublished(leased.message().eventId(), leased.leaseToken(), expiredAt));
+        List<LeasedOutboxMessage> reclaimed = store.claim("worker-b", 10, expiredAt, Duration.ofSeconds(30));
+        assertEquals(1, reclaimed.size());
+        assertNotEquals(leased.leaseToken(), reclaimed.get(0).leaseToken());
+        assertThrows(RuntimeException.class,
+                () -> store.markPublished(leased.message().eventId(), leased.leaseToken(), expiredAt));
+        store.markPublished(reclaimed.get(0).message().eventId(), reclaimed.get(0).leaseToken(), expiredAt.plusSeconds(1));
+        assertTrue(store.claim("worker-c", 10, expiredAt.plusSeconds(2), Duration.ofSeconds(30)).isEmpty());
     }
 
     @Test
@@ -227,7 +236,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
                 new PostgresOutboxEventStore(dataSource),
                 message -> { throw new IllegalStateException("broker unavailable"); },
                 new OutboxDispatchPolicy(5, 1, Duration.ofSeconds(30),
-                        Duration.ofSeconds(2), Duration.ofSeconds(30)));
+                        Duration.ofSeconds(2), Duration.ofSeconds(30)), Clock.fixed(NOW, java.time.ZoneOffset.UTC));
 
         var report = dispatcher.dispatch("worker-failure", NOW);
         assertEquals(1, report.claimed());
