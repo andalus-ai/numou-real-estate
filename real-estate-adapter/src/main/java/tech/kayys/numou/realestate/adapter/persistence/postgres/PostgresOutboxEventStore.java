@@ -92,14 +92,15 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 SET published_at = ?, lease_owner = NULL, lease_until = NULL, lease_token = NULL,
                     last_error = NULL
                 WHERE event_id = ? AND lease_token = ? AND published_at IS NULL
-                  AND dead_lettered_at IS NULL
+                  AND dead_lettered_at IS NULL AND lease_until > ? AND lease_until > ?
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setTimestamp(1, Timestamp.from(publishedAt));
             statement.setObject(2, eventId);
             statement.setObject(3, leaseToken);
-            requireOne(statement.executeUpdate(), "outbox lease was lost before publish acknowledgement");
+            statement.setTimestamp(4, Timestamp.from(publishedAt));
+            requireOne(statement.executeUpdate(), "outbox lease was lost or expired before publish acknowledgement");
         } catch (SQLException failure) {
             throw new ParcelPersistenceException("Could not acknowledge published outbox event", failure);
         }
@@ -122,7 +123,8 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
             statement.setTimestamp(4, Timestamp.from(failedAt));
             statement.setObject(5, eventId);
             statement.setObject(6, leaseToken);
-            requireOne(statement.executeUpdate(), "outbox lease was lost before retry scheduling");
+            statement.setTimestamp(7, Timestamp.from(failedAt));
+            requireOne(statement.executeUpdate(), "outbox lease was lost or expired before retry scheduling");
         } catch (SQLException failure) {
             throw new ParcelPersistenceException("Could not schedule outbox retry", failure);
         }
