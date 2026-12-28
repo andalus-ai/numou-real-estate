@@ -92,7 +92,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 SET published_at = ?, lease_owner = NULL, lease_until = NULL, lease_token = NULL,
                     last_error = NULL
                 WHERE event_id = ? AND lease_token = ? AND published_at IS NULL
-                  AND dead_lettered_at IS NULL AND lease_until > ? AND lease_until > ?
+                  AND dead_lettered_at IS NULL AND lease_until > ?
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -113,7 +113,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 SET available_at = ?, last_error = ?, dead_lettered_at = CASE WHEN ? THEN ? ELSE NULL END,
                     lease_owner = NULL, lease_until = NULL, lease_token = NULL
                 WHERE event_id = ? AND lease_token = ? AND published_at IS NULL
-                  AND dead_lettered_at IS NULL
+                  AND dead_lettered_at IS NULL AND lease_until > ?
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
