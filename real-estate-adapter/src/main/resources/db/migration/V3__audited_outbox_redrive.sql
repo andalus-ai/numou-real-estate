@@ -1,9 +1,14 @@
 -- Immutable, tenant-scoped evidence for operator-authorized outbox recovery.
+ALTER TABLE real_estate_outbox_event
+    ADD CONSTRAINT real_estate_outbox_tenant_event_unique UNIQUE (tenant_id, event_id);
+
 CREATE TABLE real_estate_outbox_redrive_audit (
     tenant_id UUID NOT NULL,
     idempotency_key_hash CHAR(64) NOT NULL CHECK (idempotency_key_hash ~ '^[0-9a-f]{64}$'),
     request_fingerprint CHAR(64) NOT NULL CHECK (request_fingerprint ~ '^[0-9a-f]{64}$'),
-    event_id UUID NOT NULL REFERENCES real_estate_outbox_event(event_id) ON DELETE RESTRICT,
+    event_id UUID NOT NULL,
+    FOREIGN KEY (tenant_id, event_id)
+        REFERENCES real_estate_outbox_event (tenant_id, event_id) ON DELETE RESTRICT,
     actor_id VARCHAR(200) NOT NULL,
     reason VARCHAR(1000) NOT NULL,
     redriven_at TIMESTAMPTZ NOT NULL,
