@@ -25,12 +25,20 @@ public final class OutboxRedriveUseCase {
         Objects.requireNonNull(command, "command cannot be null");
         // Authorization precedes every persistence operation.
         authorization.authorizeRedrive(command.tenantId(), command.actorId().strip());
-        String fingerprint = sha256(String.join("|",
+        String fingerprint = sha256(canonical(
                 command.tenantId().toString(), command.eventId().toString(),
                 command.actorId().strip(), command.reason().strip()));
         return store.redrive(new OutboxRedriveRequest(command.tenantId(), command.eventId(),
                 command.actorId(), command.reason(), command.idempotencyKeyHash(), fingerprint,
                 command.requestedAt()));
+    }
+
+    private static String canonical(String... values) {
+        StringBuilder result = new StringBuilder();
+        for (String value : values) {
+            result.append(value.length()).append(':').append(value);
+        }
+        return result.toString();
     }
 
     private static String sha256(String value) {
