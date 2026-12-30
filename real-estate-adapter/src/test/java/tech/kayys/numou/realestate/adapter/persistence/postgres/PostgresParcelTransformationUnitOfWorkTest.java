@@ -307,6 +307,12 @@ class PostgresParcelTransformationUnitOfWorkTest {
                 (tenant, actor) -> assertEquals(TENANT, tenant),
                 new PostgresOutboxOperatorStore(dataSource));
 
+        var foreign = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+                TenantId.generate(), leased.message().eventId(), "operator-3", "cross tenant attempt",
+                "d".repeat(64), NOW.plusSeconds(5));
+        assertThrows(RuntimeException.class, () -> useCase.execute(foreign));
+        assertEquals(0, count("real_estate_outbox_redrive_audit"));
+
         var first = useCase.execute(command);
         assertFalse(first.replayed());
         assertEquals(1, count("real_estate_outbox_redrive_audit"));
