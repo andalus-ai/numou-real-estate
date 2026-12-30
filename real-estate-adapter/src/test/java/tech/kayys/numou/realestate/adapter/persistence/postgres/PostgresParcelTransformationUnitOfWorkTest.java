@@ -72,6 +72,14 @@ class PostgresParcelTransformationUnitOfWorkTest {
             outboxMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
         executeMigration(outboxMigration);
+
+        String operatorMigration;
+        try (InputStream input = PostgresParcelTransformationUnitOfWorkTest.class.getResourceAsStream(
+                "/db/migration/V3__audited_outbox_redrive.sql")) {
+            if (input == null) throw new IllegalStateException("audited outbox migration resource is missing");
+            operatorMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        executeMigration(operatorMigration);
     }
 
     private static void executeMigration(String migration) throws Exception {
@@ -87,7 +95,8 @@ class PostgresParcelTransformationUnitOfWorkTest {
     void cleanDatabase() throws Exception {
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("""
-                    TRUNCATE TABLE real_estate_outbox_event,
+                    TRUNCATE TABLE real_estate_outbox_redrive_audit,
+                        real_estate_outbox_event,
                         real_estate_parcel_transformation_idempotency,
                         real_estate_parcel_lineage_source,
                         real_estate_parcel_lineage_successor,
@@ -278,6 +287,48 @@ class PostgresParcelTransformationUnitOfWorkTest {
         var deadLettered = store.snapshot(NOW.plusSeconds(10));
         assertEquals(0, deadLettered.pending());
         assertEquals(1, deadLettered.deadLettered());
+    }
+
+    @Test
+    void auditedOutboxRedriveIsTenantScopedAtomicAndIdempotent() {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), "audited-redrive"));
+        var deliveryStore = new PostgresOutboxEventStore(dataSource);
+        var leased = deliveryStore.claim("worker", 1, NOW, Duration.ofSeconds(5)).get(0);
+        deliveryStore.reschedule(leased.message().eventId(), leased.leaseToken(),
+                NOW.plusSeconds(5), NOW, "terminal", true);
+
+        var command = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+                TENANT, leased.message().eventId(), "operator-1", "recover after broker incident",
+                "c".repeat(64), NOW.plusSeconds(6));
+        var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
+                (tenant, actor) -> assertEquals(TENANT, tenant),
+                new PostgresOutboxOperatorStore(dataSource));
+
+        var first = useCase.execute(command);
+        assertFalse(first.replayed());
+        assertEquals(1, count("real_estate_outbox_redrive_audit"));
+        assertEquals(1, deliveryStore.claim("recovery-worker", 1, NOW.plusSeconds(6),
+                Duration.ofSeconds(5)).size());
+
+        var replay = useCase.execute(command);
+        assertTrue(replay.replayed());
+        assertEquals(first.redrivenAt(), replay.redrivenAt());
+        assertEquals(1, count("real_estate_outbox_redrive_audit"));
+
+        var conflicting = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+                TENANT, leased.message().eventId(), "operator-2", "different reason",
+                "c".repeat(64), NOW.plusSeconds(7));
+        assertThrows(RuntimeException.class, () -> useCase.execute(conflicting));
+        assertEquals(1, count("real_estate_outbox_redrive_audit"));
+
+        var foreign = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+                TenantId.generate(), leased.message().eventId(), "operator-3", "cross tenant attempt",
+                "d".repeat(64), NOW.plusSeconds(8));
+        assertThrows(RuntimeException.class, () -> useCase.execute(foreign));
+        assertEquals(1, count("real_estate_outbox_redrive_audit"));
     }
 
     private static LandParcel activeParcel(LandParcelId id) {
