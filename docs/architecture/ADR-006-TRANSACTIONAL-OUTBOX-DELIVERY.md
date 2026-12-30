@@ -19,14 +19,14 @@ A repository/catalog search did not identify a stable shared Numou outbox delive
 5. **Bounded retry.** Failed publish attempts are rescheduled using capped exponential backoff. The policy defines a maximum attempt count. The initial implementation is deterministic; hosts may add operational jitter at scheduling boundaries in a future compatible policy.
 6. **Poison-event isolation.** An event that reaches the attempt limit is marked dead-lettered and excluded from normal claims. It remains durable for inspection and explicit operator-authorized redrive. Redrive resets attempts and makes the event eligible again; it does not create a new event identity.
 7. **No hidden broker dependency.** Real Estate exposes OutboxEventPublisher; the host supplies the broker adapter and invokes the dispatcher from its scheduler/worker lifecycle.
-8. **Observability and retention are host responsibilities for this increment.** Hosts should report claim, publish, retry, dead-letter, lease-expiry and oldest-pending-age metrics, and define retention/archival policies. Error text is bounded and must not contain credentials or payload secrets.
+8. **Provider-neutral operational read model.** `OutboxOperationalReadStore` exposes aggregate-wide counts for pending, ready, leased, expired leases, dead-lettered and published events, plus oldest pending/ready age. It exposes no event payloads, tenant identifiers or broker details. Hosts map this snapshot to health endpoints and metrics systems; alert thresholds, polling cadence and retention/archival remain host responsibilities. Error text is bounded and must not contain credentials or payload secrets.
 
 ## Consequences
 
 - Multiple workers can safely compete for events without a process-local lock.
 - A worker that outlives its lease may still complete a broker publish, but its stale token cannot acknowledge the row; duplicate delivery remains possible and expected.
 - Lease duration must exceed normal publisher latency or be extended by a future lease-renewal capability for long-running transports.
-- The current dispatcher is synchronous and bounded; host scheduling, graceful shutdown, broker-specific ordering/partitioning and metrics are not supplied by the domain/application modules.
+- The current dispatcher is synchronous and bounded; host scheduling, graceful shutdown, broker-specific ordering/partitioning, metric export and alert policy are not supplied by the domain/application modules. The adapter supplies a read-only aggregate health snapshot for hosts.
 - Event order is best-effort by availability/occurrence within each claim batch; global ordering across workers is not guaranteed.
 
 ## Verification
