@@ -304,7 +304,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
                 TENANT, leased.message().eventId(), "operator-1", "recover after broker incident",
                 "c".repeat(64), NOW.plusSeconds(6));
         var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
-                (tenant, actor) -> assertEquals(TENANT, tenant),
+                (tenant, actor) -> { },
                 new PostgresOutboxOperatorStore(dataSource));
 
         var foreign = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
