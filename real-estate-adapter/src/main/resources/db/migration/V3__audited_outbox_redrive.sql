@@ -13,17 +13,10 @@ CREATE TABLE real_estate_outbox_redrive_audit (
 CREATE INDEX real_estate_outbox_redrive_audit_event_idx
     ON real_estate_outbox_redrive_audit (tenant_id, event_id, redriven_at DESC);
 
-CREATE FUNCTION real_estate_reject_outbox_redrive_audit_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    RAISE EXCEPTION 'outbox redrive audit is append-only';
-END;
-$$;
+-- Prevent ordinary UPDATE/DELETE statements from changing audit evidence.
+-- Runtime roles should not receive TRUNCATE or table-owner privileges.
+CREATE RULE real_estate_outbox_redrive_audit_no_update AS
+    ON UPDATE TO real_estate_outbox_redrive_audit DO INSTEAD NOTHING;
 
-CREATE TRIGGER real_estate_outbox_redrive_audit_no_update_delete
-BEFORE UPDATE OR DELETE ON real_estate_outbox_redrive_audit
-FOR EACH ROW EXECUTE FUNCTION real_estate_reject_outbox_redrive_audit_mutation();
-
-CREATE TRIGGER real_estate_outbox_redrive_audit_no_truncate
-BEFORE TRUNCATE ON real_estate_outbox_redrive_audit
-FOR EACH STATEMENT EXECUTE FUNCTION real_estate_reject_outbox_redrive_audit_mutation();
+CREATE RULE real_estate_outbox_redrive_audit_no_delete AS
+    ON DELETE TO real_estate_outbox_redrive_audit DO INSTEAD NOTHING;
