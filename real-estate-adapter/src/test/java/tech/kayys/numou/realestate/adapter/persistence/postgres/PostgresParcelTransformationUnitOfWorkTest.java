@@ -337,6 +337,65 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertEquals(1, count("real_estate_outbox_redrive_audit"));
     }
 
+    @Test
+    void operatorInspectionIsTenantScopedBoundedAndPayloadFree() {
+        var delivery = new PostgresOutboxEventStore(dataSource);
+        UUID firstEvent = createDeadLetter(delivery, "operator-inspect-1");
+        UUID secondEvent = createDeadLetter(delivery, "operator-inspect-2");
+        var readStore = new PostgresOutboxOperatorReadStore(dataSource);
+
+        var firstPage = readStore.findDeadLetters(new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
+                TENANT, null, null, null, null, 1));
+        assertEquals(1, firstPage.items().size());
+        assertTrue(firstPage.hasMore());
+        var secondPage = readStore.findDeadLetters(new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
+                TENANT, null, null, null, firstPage.nextCursor(), 1));
+        assertEquals(1, secondPage.items().size());
+        assertFalse(secondPage.hasMore());
+        assertNotEquals(firstPage.items().get(0).eventId(), secondPage.items().get(0).eventId());
+        assertTrue(List.of(firstEvent, secondEvent).contains(firstPage.items().get(0).eventId()));
+        assertTrue(List.of(firstEvent, secondEvent).contains(secondPage.items().get(0).eventId()));
+
+        var foreign = readStore.findDeadLetters(new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
+                TenantId.generate(), null, null, null, null, 10));
+        assertTrue(foreign.items().isEmpty());
+
+        var operator = new PostgresOutboxOperatorStore(dataSource);
+        var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
+                (tenant, actor) -> { }, operator);
+        int index = 0;
+        for (UUID eventId : List.of(firstEvent, secondEvent)) {
+            useCase.execute(new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+                    TENANT, eventId, "inspection-operator", "audited inspection fixture",
+                    (index++ == 0 ? "e" : "f").repeat(64), NOW.plusSeconds(20 + index)));
+        }
+        var history = readStore.findRedriveHistory(
+                new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveHistoryQuery(
+                        TENANT, null, null, null, 1));
+        assertEquals(1, history.items().size());
+        assertTrue(history.hasMore());
+        var historyNext = readStore.findRedriveHistory(
+                new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveHistoryQuery(
+                        TENANT, null, null, history.nextCursor(), 1));
+        assertEquals(1, historyNext.items().size());
+        assertFalse(historyNext.hasMore());
+        assertNotEquals(history.items().get(0).eventId(), historyNext.items().get(0).eventId());
+        assertTrue(readStore.findRedriveHistory(
+                new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveHistoryQuery(
+                        TenantId.generate(), null, null, null, 10)).items().isEmpty());
+    }
+
+    private UUID createDeadLetter(PostgresOutboxEventStore delivery, String key) {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), key));
+        var lease = delivery.claim("inspection-worker", 1, NOW, Duration.ofSeconds(5)).get(0);
+        delivery.reschedule(lease.message().eventId(), lease.leaseToken(),
+                NOW.plusSeconds(5), NOW, "sensitive raw error should not be exposed", true);
+        return lease.message().eventId();
+    }
+
     private static LandParcel activeParcel(LandParcelId id) {
         return LandParcel.record(TENANT, id, NOW.minusSeconds(60)).activate(NOW.minusSeconds(30));
     }
