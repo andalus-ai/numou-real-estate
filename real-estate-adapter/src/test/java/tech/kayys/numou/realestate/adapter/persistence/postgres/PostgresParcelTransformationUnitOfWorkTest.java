@@ -272,9 +272,10 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertEquals(1, expired.expiredLeases());
         assertEquals(1, expired.ready());
 
-        outbox.reschedule(lease.message().eventId(), lease.leaseToken(),
-                NOW.plusSeconds(8), NOW.plusSeconds(8), "terminal", true);
-        var deadLettered = store.snapshot(NOW.plusSeconds(9));
+        var reclaimed = outbox.claim("dead-letter-worker", 1, NOW.plusSeconds(8), Duration.ofSeconds(5)).get(0);
+        outbox.reschedule(reclaimed.message().eventId(), reclaimed.leaseToken(),
+                NOW.plusSeconds(9), NOW.plusSeconds(9), "terminal", true);
+        var deadLettered = store.snapshot(NOW.plusSeconds(10));
         assertEquals(0, deadLettered.pending());
         assertEquals(1, deadLettered.deadLettered());
     }
