@@ -110,7 +110,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
     public void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, Instant failedAt, String error, boolean deadLetter) {
         String sql = """
                 UPDATE real_estate_outbox_event
-                SET available_at = ?, last_error = ?, dead_lettered_at = CASE WHEN ? THEN ? ELSE NULL END,
+                SET available_at = ?, last_error = ?, dead_lettered_at = CASE WHEN ? THEN ?::timestamptz ELSE NULL::timestamptz END,
                     lease_owner = NULL, lease_until = NULL, lease_token = NULL
                 WHERE event_id = ? AND lease_token = ? AND published_at IS NULL
                   AND dead_lettered_at IS NULL AND lease_until > ?
