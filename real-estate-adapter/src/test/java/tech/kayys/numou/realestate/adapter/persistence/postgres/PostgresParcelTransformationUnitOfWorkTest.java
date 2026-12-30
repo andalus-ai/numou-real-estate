@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PostgresParcelTransformationUnitOfWorkTest {
     private static final TenantId TENANT = TenantId.generate();
-    private static final Instant NOW = Instant.parse("2026-01-02T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2099-01-02T00:00:00Z");
     private static DataSource dataSource;
     private static ParcelTransformationUnitOfWork unitOfWork;
 
