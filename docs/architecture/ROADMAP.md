@@ -22,7 +22,6 @@ Status: proposed sequencing; implementation status is stated only where backed b
 
 ### Geometry and measurement boundary
 [ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records Idrisi as the strategic geospatial platform and Foundation as the owner of `Quantity`/`Unit`. Numou Geo remains the supported Numou-facing Idrisi SDK/client layer. Real Estate should integrate through its versioned client contracts where available; parcel-boundary integration awaits a suitable published contract. Real Estate retains parcel-specific provenance and geometry-to-parcel-revision associations; it must not create spatial storage or a competing geometry model.
-[ADR-003](ADR-003-PARCEL-GEOMETRY-AND-AREA.md) records that Idrisi owns spatial topology and Foundation owns `Quantity`/`Unit`; Numou Geo is the retained SDK/client boundary. Real Estate must not introduce an unqualified point-list polygon or duplicate measurement abstraction. Polygon and area implementation await canonical Idrisi/Numou Geo contracts.
 
 ### Parcel lineage domain increment
 - Immutable `ParcelLineage` record with typed operation identity, tenant scope, source/successor parcel IDs, effective/recorded timestamps and optional authority reference.
@@ -38,7 +37,7 @@ The application use case now coordinates source supersession, active successor c
 - PostgreSQL schema for parcels, immutable lineage membership, tenant-scoped idempotency receipts and transactional outbox.
 - JDBC unit-of-work adapter with tenant-scoped reads, transaction-scoped idempotency locking, optimistic compare-and-set updates and rollback behavior.
 - PostgreSQL integration tests execute the migration and verify persistence, retries, payload conflicts, tenant isolation and rollback.
-- PostgreSQL outbox dispatcher now supports bounded SKIP LOCKED claims, expiring fenced leases, capped retry, dead-letter and operator redrive. Delivery is at-least-once; broker adapter, scheduling, metrics, retention and alerting remain host responsibilities. See [ADR-005](ADR-005-POSTGRES-PARCEL-TRANSFORMATION-PERSISTENCE.md).
+- PostgreSQL outbox dispatcher supports bounded SKIP LOCKED claims, expiring fenced leases, capped retry, dead-letter and operator redrive. A provider-neutral read model exposes aggregate pending/ready/leased/expired/dead-letter/published counts and oldest-event ages; hosts own metric export, alert thresholds, scheduling and retention. Delivery is at-least-once. See [ADR-006](ADR-006-TRANSACTIONAL-OUTBOX-DELIVERY.md).
 
 ## M2 — Property lifecycle and evidence
 - Implement registration, classification, status transitions, revision history, and evidence references.
