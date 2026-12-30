@@ -15,6 +15,7 @@ import tech.kayys.numou.realestate.domain.parcel.ParcelLineageType;
 import tech.kayys.numou.realestate.domain.parcel.ParcelStatus;
 import tech.kayys.numou.realestate.spi.parcel.ParcelTransformationUnitOfWork;
 import tech.kayys.numou.realestate.spi.outbox.LeasedOutboxMessage;
+import tech.kayys.numou.realestate.adapter.persistence.postgres.PostgresOutboxOperationalReadStore;
 import tech.kayys.numou.realestate.application.outbox.OutboxDispatcher;
 import tech.kayys.numou.realestate.application.outbox.OutboxDispatchPolicy;
 
@@ -243,6 +244,39 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertEquals(0, report.published());
         assertEquals(0, report.rescheduled());
         assertEquals(1, report.deadLettered());
+    }
+
+
+    @Test
+    void outboxHealthSnapshotReportsReadyLeasedExpiredAndDeadLetterStates() {
+        LandParcel source = activeParcel(LandParcelId.generate());
+        seed(source);
+        new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
+                List.of(LandParcelId.generate(), LandParcelId.generate()), "health-snapshot"));
+        var store = new PostgresOutboxOperationalReadStore(dataSource);
+
+        var ready = store.snapshot(NOW.plusSeconds(2));
+        assertEquals(1, ready.pending());
+        assertEquals(1, ready.ready());
+        assertEquals(0, ready.leased());
+        assertEquals(0, ready.deadLettered());
+
+        var outbox = new PostgresOutboxEventStore(dataSource);
+        var lease = outbox.claim("health-worker", 1, NOW.plusSeconds(2), Duration.ofSeconds(5)).get(0);
+        var leased = store.snapshot(NOW.plusSeconds(3));
+        assertEquals(1, leased.pending());
+        assertEquals(1, leased.leased());
+        assertEquals(0, leased.ready());
+
+        var expired = store.snapshot(NOW.plusSeconds(8));
+        assertEquals(1, expired.expiredLeases());
+        assertEquals(1, expired.ready());
+
+        outbox.reschedule(lease.message().eventId(), lease.leaseToken(),
+                NOW.plusSeconds(8), NOW.plusSeconds(8), "terminal", true);
+        var deadLettered = store.snapshot(NOW.plusSeconds(9));
+        assertEquals(0, deadLettered.pending());
+        assertEquals(1, deadLettered.deadLettered());
     }
 
     private static LandParcel activeParcel(LandParcelId id) {
