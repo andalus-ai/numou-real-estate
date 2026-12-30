@@ -330,10 +330,10 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertThrows(RuntimeException.class, () -> useCase.execute(conflicting));
         assertEquals(1, count("real_estate_outbox_redrive_audit"));
 
-        var foreign = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
+        var foreignAfterRedrive = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
                 TenantId.generate(), leased.message().eventId(), "operator-3", "cross tenant attempt",
                 "d".repeat(64), NOW.plusSeconds(8));
-        assertThrows(RuntimeException.class, () -> useCase.execute(foreign));
+        assertThrows(RuntimeException.class, () -> useCase.execute(foreignAfterRedrive));
         assertEquals(1, count("real_estate_outbox_redrive_audit"));
     }
 
