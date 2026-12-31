@@ -32,7 +32,7 @@ The same-key advisory lock allows concurrent identical retries to observe the fi
 - The adapter persists the outbox and exposes a broker-neutral publisher port; the host supplies the concrete broker publisher and schedules dispatcher invocations.
 - Migration execution is tested by the adapter integration test against PostgreSQL, but production migration orchestration and rollback/restore runbooks remain host deployment responsibilities.
 - The adapter does not yet implement broader parcel query/search APIs or a general repository.
-- Database-level policy enforcement (for example row-level security) is not enabled by this first migration; application tenant predicates and composite keys are mandatory and must be retained. A separate security decision may add RLS with trusted tenant session context.
+- Database-level row-level security is not enabled by V1–V4. Application tenant predicates and composite keys remain mandatory. RLS requires a separately reviewed design that propagates trusted tenant context through every transaction and safely handles pooled connections; do not enable it as a database-only toggle. The deployment least-privilege, audit, backup and retention baseline is documented in [POSTGRES-OUTBOX-SECURITY-AND-RETENTION](../operations/POSTGRES-OUTBOX-SECURITY-AND-RETENTION.md).
 
 ## Verification
 
@@ -41,7 +41,7 @@ The repository CI starts PostgreSQL 16 and runs the domain, SPI, application and
 ## Acceptance criteria for production readiness
 
 - CI proves the adapter integration suite passes on the supported PostgreSQL version.
-- Host deployment applies migrations before adapter startup, with least-privilege runtime credentials.
+- Host deployment applies migrations before adapter startup, with a migration identity separate from the least-privilege runtime identity; see the [PostgreSQL security and retention runbook](../operations/POSTGRES-OUTBOX-SECURITY-AND-RETENTION.md).
 - Outbox dispatcher uses SKIP LOCKED, lease fencing, bounded retry, dead-letter/redrive and at-least-once semantics; host adds broker integration, metrics, alerting and retention.
 - Database backup/restore and migration recovery procedures are documented and exercised.
 - Tenant isolation and concurrent same-key behavior are tested under parallel load.
