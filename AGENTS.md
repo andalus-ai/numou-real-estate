@@ -45,8 +45,8 @@
 ## Engineering
 - Preserve domain -> application -> ports/SPI -> adapters dependency direction.
 - Keep framework, SQL, persistence entities, brokers, and vendor SDKs out of domain/application contracts.
-- Use forward-only PostgreSQL migrations under the adapter's versioned migration resources; never edit a migration already applied in a shared environment.
-- Keep PostgreSQL-specific locking, SQL and row mapping inside adapters. Application/domain code must use SPI contracts only.
+- Use forward-only PostgreSQL migrations under the adapter's versioned migration resources; never edit a migration already applied in a shared environment. Follow [the PostgreSQL outbox security and retention runbook](docs/operations/POSTGRES-OUTBOX-SECURITY-AND-RETENTION.md) for runtime/migration role separation, audit protection, backup/restore and retention.
+- Keep PostgreSQL-specific locking, SQL and row mapping inside adapters. Application/domain code must use SPI contracts only. Do not enable RLS until trusted tenant context is propagated safely through all adapter transactions and pooled-connection isolation is tested.
 - Parcel and lineage persistence must use tenant-scoped composite keys and foreign keys; updates must compare expected revisions.
 - Persist idempotency receipts and outbox events in the same transaction as the parcel transformation. Do not publish directly to a broker from the application transaction. Dispatch committed events with bounded claims, lease fencing, capped retries and explicit dead-letter/redrive; delivery is at-least-once and consumers deduplicate by event ID.
 - Idrisi is the strategic geospatial platform; Numou Geo remains its Numou-facing SDK/client. Keep SDK usage in adapters and never access Idrisi's database directly.
