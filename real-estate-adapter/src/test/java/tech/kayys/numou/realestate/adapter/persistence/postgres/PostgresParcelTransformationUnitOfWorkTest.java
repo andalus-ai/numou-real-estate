@@ -80,6 +80,14 @@ class PostgresParcelTransformationUnitOfWorkTest {
             operatorMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
         executeMigration(operatorMigration);
+
+        String operatorIndexMigration;
+        try (InputStream input = PostgresParcelTransformationUnitOfWorkTest.class.getResourceAsStream(
+                "/db/migration/V4__outbox_operator_read_indexes.sql")) {
+            if (input == null) throw new IllegalStateException("outbox operator index migration resource is missing");
+            operatorIndexMigration = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        executeMigration(operatorIndexMigration);
     }
 
     private static void executeMigration(String migration) throws Exception {
