@@ -23,6 +23,6 @@ All tenant-owned data and relationships must be tenant-scoped. Derive tenant and
 
 ## Development
 
-Read [AGENTS.md](AGENTS.md) and [ownership and boundaries](docs/architecture/OWNERSHIP-AND-BOUNDARIES.md) before implementation. The [roadmap](docs/architecture/ROADMAP.md) distinguishes planned work from verified implementation.
+Read [AGENTS.md](AGENTS.md) and [ownership and boundaries](docs/architecture/OWNERSHIP-AND-BOUNDARIES.md) before implementation. The [roadmap](docs/architecture/ROADMAP.md) distinguishes planned work from verified implementation. PostgreSQL deployments must follow the [outbox security and retention runbook](docs/operations/POSTGRES-OUTBOX-SECURITY-AND-RETENTION.md).
 
 No build, test, migration, publication, or production-readiness claim is valid until supported by executed evidence.
