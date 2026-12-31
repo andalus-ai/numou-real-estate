@@ -404,6 +404,27 @@ class PostgresParcelTransformationUnitOfWorkTest {
         return lease.message().eventId();
     }
 
+    @Test
+    void operatorInspectionIndexesAreInstalled() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     SELECT indexname FROM pg_indexes
+                     WHERE schemaname = current_schema()
+                       AND indexname IN (
+                         'real_estate_outbox_dead_letter_tenant_page_idx',
+                         'real_estate_outbox_dead_letter_type_page_idx',
+                         'real_estate_outbox_redrive_history_page_idx')
+                     """);
+             ResultSet rows = statement.executeQuery()) {
+            java.util.Set<String> indexes = new java.util.HashSet<>();
+            while (rows.next()) indexes.add(rows.getString(1));
+            assertEquals(java.util.Set.of(
+                    "real_estate_outbox_dead_letter_tenant_page_idx",
+                    "real_estate_outbox_dead_letter_type_page_idx",
+                    "real_estate_outbox_redrive_history_page_idx"), indexes);
+        }
+    }
+
     private static LandParcel activeParcel(LandParcelId id) {
         return LandParcel.record(TENANT, id, NOW.minusSeconds(60)).activate(NOW.minusSeconds(30));
     }
