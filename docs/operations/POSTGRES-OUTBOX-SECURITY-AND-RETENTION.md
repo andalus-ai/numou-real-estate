@@ -15,13 +15,17 @@ Example grant shape (replace the role placeholder and schema name for the deploy
 
     GRANT USAGE ON SCHEMA public TO numou_real_estate_runtime;
 
-    GRANT SELECT, INSERT, UPDATE ON
-      public.real_estate_land_parcel,
+    GRANT SELECT, INSERT, UPDATE ON public.real_estate_land_parcel
+    TO numou_real_estate_runtime;
+
+    GRANT SELECT, INSERT ON
       public.real_estate_parcel_lineage,
       public.real_estate_parcel_lineage_source,
       public.real_estate_parcel_lineage_successor,
-      public.real_estate_parcel_transformation_idempotency,
-      public.real_estate_outbox_event
+      public.real_estate_parcel_transformation_idempotency
+    TO numou_real_estate_runtime;
+
+    GRANT SELECT, INSERT, UPDATE ON public.real_estate_outbox_event
     TO numou_real_estate_runtime;
 
     GRANT SELECT, INSERT ON public.real_estate_outbox_redrive_audit
