@@ -46,3 +46,8 @@ The repository CI starts PostgreSQL 16 and runs the domain, SPI, application and
 - Database backup/restore and migration recovery procedures are documented and exercised.
 - Tenant isolation and concurrent same-key behavior are tested under parallel load.
 - Runtime configuration, pool sizing, statement timeouts and transaction timeouts are documented.
+
+
+## Trusted tenant database context
+
+Parcel transformation transactions require the host-supplied `TrustedTenantContext`. The host implementation must resolve the tenant from authenticated request or explicitly propagated execution context; caller-controlled request fields and message payloads are not trusted sources. The adapter sets PostgreSQL `app.tenant_id` using transaction-local `set_config('app.tenant_id', value, true)` before executing work and rejects explicit tenant arguments that do not equal that trusted tenant. Transaction-local scope prevents context leakage through pooled connections. This is a prerequisite and compatibility boundary for future RLS policies, not an assertion that RLS is enabled. Outbox dispatch, operator redrive/read, and aggregate operational reads require separate tenant/system-worker context designs before RLS can be enabled.
