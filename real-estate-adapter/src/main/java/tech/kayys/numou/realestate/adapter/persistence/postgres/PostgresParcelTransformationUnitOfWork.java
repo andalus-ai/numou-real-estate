@@ -37,21 +37,26 @@ import java.util.function.Function;
  */
 public final class PostgresParcelTransformationUnitOfWork implements ParcelTransformationUnitOfWork {
     private final DataSource dataSource;
+    private final TrustedTenantContext tenantContext;
 
-    public PostgresParcelTransformationUnitOfWork(DataSource dataSource) {
+    public PostgresParcelTransformationUnitOfWork(DataSource dataSource, TrustedTenantContext tenantContext) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource cannot be null");
+        this.tenantContext = Objects.requireNonNull(tenantContext, "tenantContext cannot be null");
     }
 
     @Override
     public <T> T execute(Function<Transaction, T> work) {
         Objects.requireNonNull(work, "work cannot be null");
+        TenantId trustedTenant = Objects.requireNonNull(tenantContext.currentTenantId(),
+                "trusted tenant context is required for parcel persistence");
         try (Connection connection = dataSource.getConnection()) {
             boolean previousAutoCommit = connection.getAutoCommit();
             int previousIsolation = connection.getTransactionIsolation();
             connection.setAutoCommit(false);
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             try {
-                T result = work.apply(new PostgresTransaction(connection));
+                setTransactionTenant(connection, trustedTenant);
+                T result = work.apply(new PostgresTransaction(connection, trustedTenant));
                 connection.commit();
                 return result;
             } catch (RuntimeException | Error failure) {
@@ -73,6 +78,15 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
         }
     }
 
+    private static void setTransactionTenant(Connection connection, TenantId tenantId) throws SQLException {
+        // `true` makes the setting transaction-local; it cannot leak through a pooled connection.
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT set_config('app.tenant_id', ?, true)")) {
+            statement.setString(1, tenantId.value().toString());
+            statement.execute();
+        }
+    }
+
     private static void rollback(Connection connection, Throwable original) {
         try {
             connection.rollback();
@@ -83,13 +97,22 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
     private static final class PostgresTransaction implements Transaction {
         private final Connection connection;
+        private final TenantId trustedTenant;
 
-        private PostgresTransaction(Connection connection) {
+        private PostgresTransaction(Connection connection, TenantId trustedTenant) {
             this.connection = connection;
+            this.trustedTenant = trustedTenant;
+        }
+
+        private void requireTenant(TenantId requestedTenant) {
+            if (!trustedTenant.equals(Objects.requireNonNull(requestedTenant, "tenantId cannot be null"))) {
+                throw new SecurityException("requested tenant does not match the authenticated database context");
+            }
         }
 
         @Override
         public Optional<LandParcel> findParcel(TenantId tenantId, LandParcelId parcelId) {
+            requireTenant(tenantId);
             String sql = """
                     SELECT status, revision, external_scheme, external_jurisdiction,
                            external_issuing_authority, external_identifier, created_at, updated_at
@@ -128,6 +151,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
         @Override
         public Optional<StoredParcelTransformation> findByIdempotencyKey(TenantId tenantId, String idempotencyKey) {
+            requireTenant(tenantId);
             // Serialize same-key submissions before checking the receipt. Hash collisions only serialize
             // unrelated requests; the unique tenant/key constraint remains the correctness backstop.
             try (PreparedStatement lock = connection.prepareStatement(
@@ -161,6 +185,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
         @Override
         public void insertParcel(LandParcel parcel) {
+            requireTenant(parcel.tenantId());
             String sql = """
                     INSERT INTO real_estate_land_parcel (
                         tenant_id, parcel_id, status, revision, external_scheme, external_jurisdiction,
@@ -177,6 +202,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
         @Override
         public void updateParcel(LandParcel parcel, long expectedRevision) {
+            requireTenant(parcel.tenantId());
             String sql = """
                     UPDATE real_estate_land_parcel
                     SET status = ?, revision = ?, external_scheme = ?, external_jurisdiction = ?,
@@ -201,6 +227,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
         @Override
         public void insertLineage(ParcelLineage lineage, String idempotencyKey, String requestFingerprint) {
+            requireTenant(lineage.tenantId());
             String insert = """
                     INSERT INTO real_estate_parcel_lineage
                         (tenant_id, lineage_id, transformation_type, effective_at, recorded_at, authority_reference)
@@ -241,6 +268,7 @@ public final class PostgresParcelTransformationUnitOfWork implements ParcelTrans
 
         @Override
         public void appendOutboxEvent(ParcelTransformationRecorded event) {
+            requireTenant(event.tenantId());
             String payload = eventJson(event);
             String sql = """
                     INSERT INTO real_estate_outbox_event (
