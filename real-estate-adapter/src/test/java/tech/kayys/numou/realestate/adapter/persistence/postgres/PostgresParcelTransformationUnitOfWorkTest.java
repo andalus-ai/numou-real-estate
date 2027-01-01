@@ -57,7 +57,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         postgres.setUser(requiredEnv("REAL_ESTATE_TEST_DB_USER"));
         postgres.setPassword(requiredEnv("REAL_ESTATE_TEST_DB_PASSWORD"));
         dataSource = postgres;
-        unitOfWork = new PostgresParcelTransformationUnitOfWork(dataSource);
+        unitOfWork = new PostgresParcelTransformationUnitOfWork(dataSource, () -> TENANT);
 
         String parcelMigration;
         try (InputStream input = PostgresParcelTransformationUnitOfWorkTest.class.getResourceAsStream(
@@ -425,6 +425,15 @@ class PostgresParcelTransformationUnitOfWorkTest {
                     "real_estate_outbox_dead_letter_type_page_idx",
                     "real_estate_outbox_redrive_history_page_idx"), indexes);
         }
+    }
+
+    @Test
+    void parcelTransactionRejectsTenantOutsideTrustedContext() {
+        TenantId otherTenant = TenantId.generate();
+        ParcelTransformationUnitOfWork isolated = new PostgresParcelTransformationUnitOfWork(
+                dataSource, () -> otherTenant);
+        assertThrows(SecurityException.class,
+                () -> isolated.execute(tx -> tx.findParcel(TENANT, LandParcelId.generate())));
     }
 
     private static LandParcel activeParcel(LandParcelId id) {
