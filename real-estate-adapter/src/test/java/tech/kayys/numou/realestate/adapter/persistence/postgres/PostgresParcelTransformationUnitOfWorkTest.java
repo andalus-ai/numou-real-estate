@@ -404,6 +404,12 @@ class PostgresParcelTransformationUnitOfWorkTest {
     }
 
     @Test
+    void legacyUnauditedOutboxRedriveIsDisabled() {
+        var delivery = new PostgresOutboxEventStore(dataSource, testWorkerContext());
+        assertThrows(UnsupportedOperationException.class, () -> delivery.redrive(UUID.randomUUID(), NOW));
+    }
+
+    @Test
     void tenantOperatorRedriveRejectsMismatchedTrustedTenantBeforeDatabaseAccess() {
         var operator = new PostgresOutboxOperatorStore(dataSource, () -> TENANT);
         var foreignRequest = new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveRequest(
