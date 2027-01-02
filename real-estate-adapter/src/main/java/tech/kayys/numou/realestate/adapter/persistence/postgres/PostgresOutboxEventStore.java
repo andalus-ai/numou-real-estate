@@ -139,23 +139,10 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
     }
 
     @Override
+    @Deprecated
     public void redrive(UUID eventId, Instant now) {
-        workerContext.requireCapability(SystemWorkerContext.OUTBOX_OPERATOR_REDRIVE);
-        String sql = """
-                UPDATE real_estate_outbox_event
-                SET attempts = 0, available_at = ?, dead_lettered_at = NULL, last_error = NULL,
-                    lease_owner = NULL, lease_until = NULL, lease_token = NULL
-                WHERE event_id = ? AND published_at IS NULL AND dead_lettered_at IS NOT NULL
-                """;
-        try (var connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
-            statement.setTimestamp(1, Timestamp.from(now));
-            statement.setObject(2, eventId);
-            requireOne(statement.executeUpdate(), "outbox event is not dead-lettered or has already been published");
-        } catch (SQLException failure) {
-            throw new ParcelPersistenceException("Could not redrive dead-lettered outbox event", failure);
-        }
+        throw new UnsupportedOperationException(
+                "Unaudited outbox redrive is disabled; use the authorized OutboxRedriveUseCase");
     }
 
     private static void requireOne(int updated, String message) {
