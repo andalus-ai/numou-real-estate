@@ -18,18 +18,28 @@ import java.util.Objects;
  */
 public final class PostgresOutboxOperatorStore implements OutboxOperatorStore {
     private final DataSource dataSource;
+    private final TrustedTenantContext tenantContext;
 
-    public PostgresOutboxOperatorStore(DataSource dataSource) {
+    public PostgresOutboxOperatorStore(DataSource dataSource, TrustedTenantContext tenantContext) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource cannot be null");
+        this.tenantContext = Objects.requireNonNull(tenantContext, "tenantContext cannot be null");
     }
 
     @Override
     public OutboxRedriveReceipt redrive(OutboxRedriveRequest request) {
         Objects.requireNonNull(request, "request cannot be null");
+        var trustedTenant = Objects.requireNonNull(tenantContext.currentTenantId(), "trusted tenant context is required");
+        if (!trustedTenant.equals(request.tenantId())) {
+            throw new SecurityException("outbox redrive tenant does not match authenticated database context");
+        }
         try (Connection connection = dataSource.getConnection()) {
             boolean previousAutoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             try {
+                try (PreparedStatement context = connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
+                    context.setString(1, trustedTenant.value().toString());
+                    context.execute();
+                }
                 lockIdempotencyKey(connection, request);
                 var prior = findReceipt(connection, request);
                 if (prior != null) {
