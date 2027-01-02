@@ -315,7 +315,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
                 "c".repeat(64), NOW.plusSeconds(6));
         var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
                 (tenant, actor) -> { },
-                new PostgresOutboxOperatorStore(dataSource));
+                new PostgresOutboxOperatorStore(dataSource, () -> TENANT));
 
         var foreign = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveCommand(
                 TenantId.generate(), leased.message().eventId(), "operator-3", "cross tenant attempt",
@@ -352,7 +352,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         var delivery = new PostgresOutboxEventStore(dataSource);
         UUID firstEvent = createDeadLetter(delivery, "operator-inspect-1");
         UUID secondEvent = createDeadLetter(delivery, "operator-inspect-2");
-        var readStore = new PostgresOutboxOperatorReadStore(dataSource);
+        var readStore = new PostgresOutboxOperatorReadStore(dataSource, () -> TENANT);
 
         var firstPage = readStore.findDeadLetters(new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
                 TENANT, null, null, null, null, 1));
