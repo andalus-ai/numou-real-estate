@@ -201,7 +201,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-ack"));
-        var store = new PostgresOutboxEventStore(dataSource, capability -> { });
+        var store = new PostgresOutboxEventStore(dataSource, testWorkerContext());
 
         List<LeasedOutboxMessage> first = store.claim("worker-a", 10, NOW, Duration.ofSeconds(30));
         assertEquals(1, first.size());
@@ -227,7 +227,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-retry"));
-        var store = new PostgresOutboxEventStore(dataSource, capability -> { });
+        var store = new PostgresOutboxEventStore(dataSource, testWorkerContext());
 
         var first = store.claim("worker-a", 1, NOW, Duration.ofSeconds(5)).get(0);
         Instant retryAt = NOW.plusSeconds(10);
@@ -253,7 +253,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "dispatcher-failure"));
         var dispatcher = new OutboxDispatcher(
-                new PostgresOutboxEventStore(dataSource, capability -> { }),
+                new PostgresOutboxEventStore(dataSource, testWorkerContext()),
                 message -> { throw new IllegalStateException("broker unavailable"); },
                 new OutboxDispatchPolicy(5, 1, Duration.ofSeconds(30),
                         Duration.ofSeconds(2), Duration.ofSeconds(30)), Clock.fixed(NOW, java.time.ZoneOffset.UTC));
@@ -272,7 +272,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "health-snapshot"));
-        var store = new PostgresOutboxOperationalReadStore(dataSource, capability -> { });
+        var store = new PostgresOutboxOperationalReadStore(dataSource, testWorkerContext());
 
         var ready = store.snapshot(NOW.plusSeconds(2));
         assertEquals(1, ready.pending());
@@ -280,7 +280,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertEquals(0, ready.leased());
         assertEquals(0, ready.deadLettered());
 
-        var outbox = new PostgresOutboxEventStore(dataSource, capability -> { });
+        var outbox = new PostgresOutboxEventStore(dataSource, testWorkerContext());
         var lease = outbox.claim("health-worker", 1, NOW.plusSeconds(2), Duration.ofSeconds(5)).get(0);
         var leased = store.snapshot(NOW.plusSeconds(3));
         assertEquals(1, leased.pending());
@@ -305,7 +305,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "audited-redrive"));
-        var deliveryStore = new PostgresOutboxEventStore(dataSource, capability -> { });
+        var deliveryStore = new PostgresOutboxEventStore(dataSource, testWorkerContext());
         var leased = deliveryStore.claim("worker", 1, NOW, Duration.ofSeconds(5)).get(0);
         deliveryStore.reschedule(leased.message().eventId(), leased.leaseToken(),
                 NOW.plusSeconds(5), NOW, "terminal", true);
@@ -349,7 +349,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
 
     @Test
     void operatorInspectionIsTenantScopedBoundedAndPayloadFree() {
-        var delivery = new PostgresOutboxEventStore(dataSource, capability -> { });
+        var delivery = new PostgresOutboxEventStore(dataSource, testWorkerContext());
         UUID firstEvent = createDeadLetter(delivery, "operator-inspect-1");
         UUID secondEvent = createDeadLetter(delivery, "operator-inspect-2");
         var readStore = new PostgresOutboxOperatorReadStore(dataSource, () -> TENANT);
@@ -490,6 +490,21 @@ class PostgresParcelTransformationUnitOfWorkTest {
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
         }
+    }
+
+
+    private static SystemWorkerContext testWorkerContext() {
+        return new SystemWorkerContext() {
+            @Override
+            public void requireCapability(String capability) {
+                // The integration test database identity is a dedicated test-only worker principal.
+            }
+
+            @Override
+            public String databaseRole() {
+                return requiredEnv("REAL_ESTATE_TEST_DB_USER");
+            }
+        };
     }
 
     private static String requiredEnv(String key) {
