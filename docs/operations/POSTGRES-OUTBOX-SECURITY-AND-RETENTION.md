@@ -87,3 +87,13 @@ Record a retention decision before production: published-event minimum age, dead
 ## Ownership
 
 The host deployment owns role creation, credential rotation, grants, tenant authentication context, RLS rollout, retention schedules, archive storage, backup/restore and alerting. Real Estate owns the adapter SQL contracts and tests that enforce its tenant predicates and metadata boundaries.
+
+## Tenant operator and system-worker database identities
+
+Tenant-facing parcel and outbox operator adapters require a host implementation of `TrustedTenantContext`. The tenant must come from authenticated host execution context, not request DTOs, message payloads or caller-controlled headers. Parcel writes, audited redrive and operator inspection set `app.tenant_id` transaction-locally and reject explicit tenant values that differ from the trusted context. Do not use session-level `SET` with pooled connections.
+
+Outbox dispatch and aggregate health reads are privileged system operations, not tenant requests. They require `SystemWorkerContext` capability checks and a dedicated PostgreSQL login role. The adapter verifies `current_user` against the configured worker role before each privileged operation. Provision a dedicated role (default name `numou_real_estate_outbox_worker`) with only the permissions required for outbox dispatch and operational reads; it must not own tables, have `BYPASSRLS`, or have parcel, lineage, idempotency or redrive-audit privileges. The worker role requires SELECT/UPDATE on `real_estate_outbox_event`; it does not need INSERT, DELETE, TRUNCATE or DDL. The tenant application role remains responsible for inserting outbox events atomically with parcel changes and for authorized, audited redrive.
+
+The test database user is explicitly configured as the expected worker role only in integration tests. Production must configure a separate DataSource/credential for the worker adapter and supply a host authorization implementation that validates the workload identity and requested capability.
+
+The `app.tenant_id` custom setting is transaction-local context propagation, not a cryptographic identity proof: PostgreSQL custom GUC values can be set by a database role that has ordinary SQL access. Any future RLS design that must resist a compromised application role must bind tenant identity to a database-verifiable principal or a protected context-establishment mechanism. Do not treat a caller-set GUC alone as a security boundary against a malicious runtime role.
