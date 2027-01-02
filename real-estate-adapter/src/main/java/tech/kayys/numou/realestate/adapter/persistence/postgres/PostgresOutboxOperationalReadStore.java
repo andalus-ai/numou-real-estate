@@ -45,6 +45,7 @@ public final class PostgresOutboxOperationalReadStore implements OutboxOperation
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
             statement.setTimestamp(1, java.sql.Timestamp.from(asOf));
             statement.setTimestamp(2, java.sql.Timestamp.from(asOf));
             statement.setTimestamp(3, java.sql.Timestamp.from(asOf));
