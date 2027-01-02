@@ -366,9 +366,9 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertTrue(List.of(firstEvent, secondEvent).contains(firstPage.items().get(0).eventId()));
         assertTrue(List.of(firstEvent, secondEvent).contains(secondPage.items().get(0).eventId()));
 
-        var foreign = readStore.findDeadLetters(new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
-                TenantId.generate(), null, null, null, null, 10));
-        assertTrue(foreign.items().isEmpty());
+        var foreign = new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
+                TenantId.generate(), null, null, null, null, 10);
+        assertThrows(SecurityException.class, () -> readStore.findDeadLetters(foreign));
 
         var operator = new PostgresOutboxOperatorStore(dataSource, () -> TENANT);
         var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
