@@ -14,14 +14,17 @@ import java.util.Objects;
 /** PostgreSQL aggregate-wide operational read model; never returns event payloads or tenant identifiers. */
 public final class PostgresOutboxOperationalReadStore implements OutboxOperationalReadStore {
     private final DataSource dataSource;
+    private final SystemWorkerContext workerContext;
 
-    public PostgresOutboxOperationalReadStore(DataSource dataSource) {
+    public PostgresOutboxOperationalReadStore(DataSource dataSource, SystemWorkerContext workerContext) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource cannot be null");
+        this.workerContext = Objects.requireNonNull(workerContext, "workerContext cannot be null");
     }
 
     @Override
     public OutboxHealthSnapshot snapshot(Instant asOf) {
         Objects.requireNonNull(asOf, "asOf cannot be null");
+        workerContext.requireCapability(SystemWorkerContext.OUTBOX_OPERATIONS_READ);
         String sql = """
                 SELECT
                     COUNT(*) FILTER (WHERE published_at IS NULL AND dead_lettered_at IS NULL) AS pending,
