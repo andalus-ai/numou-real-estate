@@ -13,15 +13,18 @@ import java.util.Objects;
 /** Tenant-scoped, keyset-paginated metadata reads. Event payload and raw error fields are never selected. */
 public final class PostgresOutboxOperatorReadStore implements OutboxOperatorReadStore {
     private final DataSource dataSource;
+    private final TrustedTenantContext tenantContext;
 
-    public PostgresOutboxOperatorReadStore(DataSource dataSource) {
+    public PostgresOutboxOperatorReadStore(DataSource dataSource, TrustedTenantContext tenantContext) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource cannot be null");
+        this.tenantContext = Objects.requireNonNull(tenantContext, "tenantContext cannot be null");
     }
 
     @Override
     public OutboxOperatorPage<OutboxDeadLetterSummary, OutboxDeadLetterCursor> findDeadLetters(
             OutboxDeadLetterQuery query) {
         Objects.requireNonNull(query, "query cannot be null");
+        requireTenant(query.tenantId());
         StringBuilder sql = new StringBuilder("""
                 SELECT event_id, aggregate_type, aggregate_id, event_type, schema_version,
                        occurred_at, attempts, dead_lettered_at
@@ -40,8 +43,10 @@ public final class PostgresOutboxOperatorReadStore implements OutboxOperatorRead
         }
         sql.append(" ORDER BY occurred_at DESC, event_id DESC LIMIT ?");
         args.add(query.limit() + 1);
-        try (var connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            setTransactionTenant(connection, query.tenantId());
+            try (PreparedStatement statement = connection.prepareStatement(sql.toString())) {
             bind(statement, args);
             try (ResultSet rows = statement.executeQuery()) {
                 List<OutboxDeadLetterSummary> items = new ArrayList<>();
@@ -56,7 +61,9 @@ public final class PostgresOutboxOperatorReadStore implements OutboxOperatorRead
                 OutboxDeadLetterCursor next = more && !items.isEmpty()
                         ? new OutboxDeadLetterCursor(items.get(items.size()-1).occurredAt(),
                             items.get(items.size()-1).eventId()) : null;
+                connection.commit();
                 return new OutboxOperatorPage<>(items, next);
+            }
             }
         } catch (SQLException failure) {
             throw new ParcelPersistenceException("Could not inspect tenant outbox dead letters", failure);
@@ -67,6 +74,7 @@ public final class PostgresOutboxOperatorReadStore implements OutboxOperatorRead
     public OutboxOperatorPage<OutboxRedriveHistoryEntry, OutboxRedriveHistoryCursor> findRedriveHistory(
             OutboxRedriveHistoryQuery query) {
         Objects.requireNonNull(query, "query cannot be null");
+        requireTenant(query.tenantId());
         StringBuilder sql = new StringBuilder("""
                 SELECT event_id, actor_id, reason, redriven_at, idempotency_key_hash
                 FROM real_estate_outbox_redrive_audit
@@ -84,8 +92,10 @@ public final class PostgresOutboxOperatorReadStore implements OutboxOperatorRead
         }
         sql.append(" ORDER BY redriven_at DESC, event_id DESC, idempotency_key_hash DESC LIMIT ?");
         args.add(query.limit() + 1);
-        try (var connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            setTransactionTenant(connection, query.tenantId());
+            try (PreparedStatement statement = connection.prepareStatement(sql.toString())) {
             bind(statement, args);
             try (ResultSet rows = statement.executeQuery()) {
                 List<OutboxRedriveHistoryEntry> items = new ArrayList<>();
@@ -98,10 +108,29 @@ public final class PostgresOutboxOperatorReadStore implements OutboxOperatorRead
                 OutboxRedriveHistoryCursor next = more && !items.isEmpty()
                         ? new OutboxRedriveHistoryCursor(items.get(items.size()-1).redrivenAt(),
                             items.get(items.size()-1).eventId(), items.get(items.size()-1).idempotencyKeyHash()) : null;
+                connection.commit();
                 return new OutboxOperatorPage<>(items, next);
+            }
             }
         } catch (SQLException failure) {
             throw new ParcelPersistenceException("Could not inspect tenant outbox redrive history", failure);
+        }
+    }
+
+    private void requireTenant(tech.kayys.numou.foundation.domain.tenant.TenantId requestedTenant) {
+        var trustedTenant = Objects.requireNonNull(tenantContext.currentTenantId(),
+                "trusted tenant context is required for outbox operator reads");
+        if (!trustedTenant.equals(Objects.requireNonNull(requestedTenant, "tenantId cannot be null"))) {
+            throw new SecurityException("outbox inspection tenant does not match authenticated database context");
+        }
+    }
+
+    private static void setTransactionTenant(java.sql.Connection connection,
+            tech.kayys.numou.foundation.domain.tenant.TenantId tenantId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT set_config('app.tenant_id', ?, true)")) {
+            statement.setString(1, tenantId.value().toString());
+            statement.execute();
         }
     }
 
