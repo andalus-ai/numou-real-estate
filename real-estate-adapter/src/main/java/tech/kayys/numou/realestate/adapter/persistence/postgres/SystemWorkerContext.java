@@ -12,4 +12,9 @@ public interface SystemWorkerContext {
     String OUTBOX_OPERATIONS_READ = "real-estate.outbox.operations-read";
 
     void requireCapability(String capability);
+
+    /** Expected PostgreSQL login role for the dedicated worker DataSource. */
+    default String databaseRole() {
+        return "numou_real_estate_outbox_worker";
+    }
 }
