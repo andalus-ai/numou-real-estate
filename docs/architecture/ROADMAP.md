@@ -64,6 +64,7 @@ The application use case now coordinates source supersession, active successor c
 
 - [x] Require a host-supplied trusted tenant context for PostgreSQL parcel transformation transactions.
 - [x] Set `app.tenant_id` transaction-locally and reject mismatched tenant arguments.
-- [ ] Extend explicit tenant context to operator redrive and tenant-scoped inspection operations.
-- [ ] Define a least-privilege system-worker context for cross-tenant outbox dispatch and aggregate health reads.
-- [ ] Add pooled-connection context-leakage tests and role/RLS integration tests before enabling RLS.
+- [x] Extend trusted tenant context and transaction-local `app.tenant_id` to operator redrive and tenant-scoped inspection operations.
+- [x] Require system-worker capability checks and verify a dedicated PostgreSQL worker login role for cross-tenant outbox dispatch and aggregate health reads.
+- [ ] Provision/verify production worker-role grants and a separate worker DataSource; add pooled-connection context-leakage tests.
+- [ ] Design database-verifiable tenant identity for RLS; a caller-set custom GUC alone is insufficient. Add role/RLS integration tests before enabling RLS.
