@@ -39,3 +39,6 @@ PostgreSQL integration tests cover exclusive claims, lease-token fencing, succes
 ### Trusted operator and worker contexts
 
 `PostgresOutboxOperatorStore` and `PostgresOutboxOperatorReadStore` require `TrustedTenantContext`, reject tenant mismatches before SQL, and set `app.tenant_id` transaction-locally. `PostgresOutboxEventStore` and `PostgresOutboxOperationalReadStore` require `SystemWorkerContext` capability checks and verify that the active PostgreSQL `current_user` matches the dedicated worker role. The worker role must be isolated in a separate DataSource and limited to outbox SELECT/UPDATE; it must not access parcel or audit tables. The application tenant role retains atomic event insertion and tenant-authorized audited redrive. The custom tenant GUC is context propagation only, not a trusted database identity proof by itself.
+
+
+The legacy `OutboxEventStore.redrive` entry point is retained only for source compatibility and now fails closed with `UnsupportedOperationException`. All recovery must pass through the authorized `OutboxRedriveUseCase`, which enforces tenant authorization, idempotency and atomic immutable audit evidence.
