@@ -201,7 +201,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-ack"));
-        var store = new PostgresOutboxEventStore(dataSource);
+        var store = new PostgresOutboxEventStore(dataSource, capability -> { });
 
         List<LeasedOutboxMessage> first = store.claim("worker-a", 10, NOW, Duration.ofSeconds(30));
         assertEquals(1, first.size());
@@ -227,7 +227,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "lease-retry"));
-        var store = new PostgresOutboxEventStore(dataSource);
+        var store = new PostgresOutboxEventStore(dataSource, capability -> { });
 
         var first = store.claim("worker-a", 1, NOW, Duration.ofSeconds(5)).get(0);
         Instant retryAt = NOW.plusSeconds(10);
@@ -253,7 +253,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "dispatcher-failure"));
         var dispatcher = new OutboxDispatcher(
-                new PostgresOutboxEventStore(dataSource),
+                new PostgresOutboxEventStore(dataSource, capability -> { }),
                 message -> { throw new IllegalStateException("broker unavailable"); },
                 new OutboxDispatchPolicy(5, 1, Duration.ofSeconds(30),
                         Duration.ofSeconds(2), Duration.ofSeconds(30)), Clock.fixed(NOW, java.time.ZoneOffset.UTC));
@@ -272,7 +272,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "health-snapshot"));
-        var store = new PostgresOutboxOperationalReadStore(dataSource);
+        var store = new PostgresOutboxOperationalReadStore(dataSource, capability -> { });
 
         var ready = store.snapshot(NOW.plusSeconds(2));
         assertEquals(1, ready.pending());
@@ -280,7 +280,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertEquals(0, ready.leased());
         assertEquals(0, ready.deadLettered());
 
-        var outbox = new PostgresOutboxEventStore(dataSource);
+        var outbox = new PostgresOutboxEventStore(dataSource, capability -> { });
         var lease = outbox.claim("health-worker", 1, NOW.plusSeconds(2), Duration.ofSeconds(5)).get(0);
         var leased = store.snapshot(NOW.plusSeconds(3));
         assertEquals(1, leased.pending());
@@ -305,7 +305,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
         seed(source);
         new ParcelTransformationUseCase(unitOfWork).execute(command(source.id(),
                 List.of(LandParcelId.generate(), LandParcelId.generate()), "audited-redrive"));
-        var deliveryStore = new PostgresOutboxEventStore(dataSource);
+        var deliveryStore = new PostgresOutboxEventStore(dataSource, capability -> { });
         var leased = deliveryStore.claim("worker", 1, NOW, Duration.ofSeconds(5)).get(0);
         deliveryStore.reschedule(leased.message().eventId(), leased.leaseToken(),
                 NOW.plusSeconds(5), NOW, "terminal", true);
@@ -349,7 +349,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
 
     @Test
     void operatorInspectionIsTenantScopedBoundedAndPayloadFree() {
-        var delivery = new PostgresOutboxEventStore(dataSource);
+        var delivery = new PostgresOutboxEventStore(dataSource, capability -> { });
         UUID firstEvent = createDeadLetter(delivery, "operator-inspect-1");
         UUID secondEvent = createDeadLetter(delivery, "operator-inspect-2");
         var readStore = new PostgresOutboxOperatorReadStore(dataSource, () -> TENANT);
@@ -370,7 +370,7 @@ class PostgresParcelTransformationUnitOfWorkTest {
                 TenantId.generate(), null, null, null, null, 10));
         assertTrue(foreign.items().isEmpty());
 
-        var operator = new PostgresOutboxOperatorStore(dataSource);
+        var operator = new PostgresOutboxOperatorStore(dataSource, () -> TENANT);
         var useCase = new tech.kayys.numou.realestate.application.outbox.OutboxRedriveUseCase(
                 (tenant, actor) -> { }, operator);
         int index = 0;
@@ -393,6 +393,29 @@ class PostgresParcelTransformationUnitOfWorkTest {
         assertTrue(readStore.findRedriveHistory(
                 new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveHistoryQuery(
                         TenantId.generate(), null, null, null, 10)).items().isEmpty());
+    }
+
+    @Test
+    void tenantOperatorReadsRejectMismatchedTrustedTenantBeforeDatabaseAccess() {
+        var readStore = new PostgresOutboxOperatorReadStore(dataSource, () -> TENANT);
+        var foreignQuery = new tech.kayys.numou.realestate.spi.outbox.OutboxDeadLetterQuery(
+                TenantId.generate(), null, null, null, null, 10);
+        assertThrows(SecurityException.class, () -> readStore.findDeadLetters(foreignQuery));
+    }
+
+    @Test
+    void systemWorkerOperationsFailClosedWithoutRequiredCapability() {
+        var denied = new SystemWorkerContext() {
+            @Override
+            public void requireCapability(String capability) {
+                throw new SecurityException("worker capability denied: " + capability);
+            }
+        };
+        var delivery = new PostgresOutboxEventStore(dataSource, denied);
+        assertThrows(SecurityException.class, () ->
+                delivery.claim("unauthorized-worker", 1, NOW, Duration.ofSeconds(5)));
+        var health = new PostgresOutboxOperationalReadStore(dataSource, denied);
+        assertThrows(SecurityException.class, () -> health.snapshot(NOW));
     }
 
     private UUID createDeadLetter(PostgresOutboxEventStore delivery, String key) {
