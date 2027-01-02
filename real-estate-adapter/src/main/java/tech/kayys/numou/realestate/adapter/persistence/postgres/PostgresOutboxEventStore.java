@@ -59,6 +59,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
             statement.setTimestamp(1, Timestamp.from(now));
             statement.setTimestamp(2, Timestamp.from(now));
             statement.setInt(3, limit);
@@ -100,6 +101,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
             statement.setTimestamp(1, Timestamp.from(publishedAt));
             statement.setObject(2, eventId);
             statement.setObject(3, leaseToken);
@@ -122,6 +124,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
             statement.setTimestamp(1, Timestamp.from(availableAt));
             statement.setString(2, error == null ? "delivery failed" : error.substring(0, Math.min(error.length(), 2000)));
             statement.setBoolean(3, deadLetter);
@@ -146,6 +149,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
                 """;
         try (var connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
+            SystemWorkerDatabaseGuard.requireWorkerRole(connection, workerContext);
             statement.setTimestamp(1, Timestamp.from(now));
             statement.setObject(2, eventId);
             requireOne(statement.executeUpdate(), "outbox event is not dead-lettered or has already been published");
