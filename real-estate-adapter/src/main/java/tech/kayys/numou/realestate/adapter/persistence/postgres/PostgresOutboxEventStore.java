@@ -19,13 +19,16 @@ import java.util.UUID;
 /** PostgreSQL lease/claim implementation using SKIP LOCKED and fencing tokens. */
 public final class PostgresOutboxEventStore implements OutboxEventStore {
     private final DataSource dataSource;
+    private final SystemWorkerContext workerContext;
 
-    public PostgresOutboxEventStore(DataSource dataSource) {
+    public PostgresOutboxEventStore(DataSource dataSource, SystemWorkerContext workerContext) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource cannot be null");
+        this.workerContext = Objects.requireNonNull(workerContext, "workerContext cannot be null");
     }
 
     @Override
     public List<LeasedOutboxMessage> claim(String workerId, int limit, Instant now, Duration leaseDuration) {
+        workerContext.requireCapability(SystemWorkerContext.OUTBOX_DISPATCH);
         if (workerId == null || workerId.isBlank()) throw new IllegalArgumentException("workerId cannot be blank");
         if (limit < 1) throw new IllegalArgumentException("limit must be positive");
         Objects.requireNonNull(now, "now cannot be null");
@@ -87,6 +90,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
 
     @Override
     public void markPublished(UUID eventId, UUID leaseToken, Instant publishedAt) {
+        workerContext.requireCapability(SystemWorkerContext.OUTBOX_DISPATCH);
         String sql = """
                 UPDATE real_estate_outbox_event
                 SET published_at = ?, lease_owner = NULL, lease_until = NULL, lease_token = NULL,
@@ -108,6 +112,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
 
     @Override
     public void reschedule(UUID eventId, UUID leaseToken, Instant availableAt, Instant failedAt, String error, boolean deadLetter) {
+        workerContext.requireCapability(SystemWorkerContext.OUTBOX_DISPATCH);
         String sql = """
                 UPDATE real_estate_outbox_event
                 SET available_at = ?, last_error = ?, dead_lettered_at = CASE WHEN ? THEN ?::timestamptz ELSE NULL::timestamptz END,
@@ -132,6 +137,7 @@ public final class PostgresOutboxEventStore implements OutboxEventStore {
 
     @Override
     public void redrive(UUID eventId, Instant now) {
+        workerContext.requireCapability(SystemWorkerContext.OUTBOX_OPERATOR_REDRIVE);
         String sql = """
                 UPDATE real_estate_outbox_event
                 SET attempts = 0, available_at = ?, dead_lettered_at = NULL, last_error = NULL,
