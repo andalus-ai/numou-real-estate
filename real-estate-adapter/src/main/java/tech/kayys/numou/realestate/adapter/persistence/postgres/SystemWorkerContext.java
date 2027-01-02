@@ -8,7 +8,6 @@ package tech.kayys.numou.realestate.adapter.persistence.postgres;
 @FunctionalInterface
 public interface SystemWorkerContext {
     String OUTBOX_DISPATCH = "real-estate.outbox.dispatch";
-    String OUTBOX_OPERATOR_REDRIVE = "real-estate.outbox.operator-redrive";
     String OUTBOX_OPERATIONS_READ = "real-estate.outbox.operations-read";
 
     void requireCapability(String capability);
