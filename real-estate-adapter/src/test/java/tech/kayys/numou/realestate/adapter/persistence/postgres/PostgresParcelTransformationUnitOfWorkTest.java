@@ -404,6 +404,15 @@ class PostgresParcelTransformationUnitOfWorkTest {
     }
 
     @Test
+    void tenantOperatorRedriveRejectsMismatchedTrustedTenantBeforeDatabaseAccess() {
+        var operator = new PostgresOutboxOperatorStore(dataSource, () -> TENANT);
+        var foreignRequest = new tech.kayys.numou.realestate.spi.outbox.OutboxRedriveRequest(
+                TenantId.generate(), UUID.randomUUID(), "operator", "unauthorized tenant",
+                "a".repeat(64), "b".repeat(64), NOW);
+        assertThrows(SecurityException.class, () -> operator.redrive(foreignRequest));
+    }
+
+    @Test
     void systemWorkerOperationsFailClosedWithoutRequiredCapability() {
         var denied = new SystemWorkerContext() {
             @Override
